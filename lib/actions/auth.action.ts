@@ -183,6 +183,7 @@ export async function getUserProfile(uid: string) {
 
 export async function updateUserTier(userId: string, tier: "freemium" | "premium" | "pro") {
   try {
+    await assertOwnership(userId);
     await db.collection("users").doc(userId).set({ tier }, { merge: true });
     return { success: true };
   } catch (error: any) {

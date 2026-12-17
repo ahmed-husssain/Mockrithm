@@ -416,6 +416,7 @@ export const getAllInterviews = cache(async (): Promise<Interview[]> => {
 
 export async function optimizeUserProfileWithFeedback(userId: string, feedback: any) {
   try {
+    await assertOwnership(userId);
     const userDocRef = db.collection("users").doc(userId);
     const userDoc = await userDocRef.get();
     if (!userDoc.exists) return;

@@ -4,6 +4,13 @@ import { cache } from "react";
 import { db } from "@/firebase/admin";
 import { ResumeDocument, ParsedResume, AtsScoreResult } from "@/types/resume";
 import { assertOwnership } from "@/lib/actions/getAuthenticatedUserId";
+import {
+  encryptText,
+  encryptParsedResumePii,
+  decryptResumeDoc,
+} from "@/lib/crypto/resumeEncryption";
+
+const RETENTION_DAYS = 90;
 
 export async function saveParsedResume(params: {
   userId: string;
@@ -17,13 +24,19 @@ export async function saveParsedResume(params: {
     await assertOwnership(params.userId);
     const { userId, fileName, rawText, parsedData, atsAnalysis, country } = params;
 
+    const [encryptedRawText, encryptedParsedData] = await Promise.all([
+      encryptText(rawText),
+      encryptParsedResumePii(parsedData),
+    ]);
+
     const resumeData: ResumeDocument = {
       userId,
       fileName,
-      rawText,
-      parsedData,
+      rawText: encryptedRawText,
+      parsedData: encryptedParsedData,
       atsAnalysis,
       createdAt: new Date().toISOString(),
+      deletedAt: null,
     };
 
     const docRef = await db
@@ -53,10 +66,14 @@ export const getUserResumes = cache(async (userId: string): Promise<ResumeDocume
       .orderBy("createdAt", "desc")
       .get();
 
-    return snapshot.docs.map((doc: any) => ({
-      id: doc.id,
-      ...doc.data(),
-    })) as ResumeDocument[];
+    const docs = snapshot.docs
+      .map((doc: any) => ({
+        id: doc.id,
+        ...doc.data(),
+      }) as ResumeDocument)
+      .filter((doc: ResumeDocument) => !doc.deletedAt);
+
+    return await Promise.all(docs.map((doc: ResumeDocument) => decryptResumeDoc(doc)));
   } catch (error) {
     console.error("Error fetching user resumes:", error);
     return [];
@@ -77,7 +94,12 @@ export async function getResumeById(userId: string, resumeId: string): Promise<R
       return null;
     }
 
-    return { id: doc.id, ...doc.data() } as ResumeDocument;
+    const data = { id: doc.id, ...doc.data() } as ResumeDocument;
+    if (data.deletedAt) {
+      return null;
+    }
+
+    return await decryptResumeDoc(data);
   } catch (error) {
     console.error("Error fetching resume by id:", error);
     return null;
@@ -91,10 +113,9 @@ export async function hasUploadedResume(userId: string): Promise<boolean> {
       .collection("users")
       .doc(userId)
       .collection("resumes")
-      .limit(1)
       .get();
-      
-    return !snapshot.empty;
+
+    return snapshot.docs.some((doc: any) => !doc.data()?.deletedAt);
   } catch (error) {
     console.error("Error checking for uploaded resumes:", error);
     return false; // Fail safe to false to allow them to upload
@@ -125,12 +146,15 @@ export async function createResumeFromTemplate(
       templateId
     };
 
+    const encryptedParsedData = await encryptParsedResumePii(initialResumeData);
+
     const resumeData: ResumeDocument = {
       userId,
       fileName,
       rawText: "",
-      parsedData: initialResumeData,
+      parsedData: encryptedParsedData,
       createdAt: new Date().toISOString(),
+      deletedAt: null,
     };
 
     const docRef = await db
@@ -153,13 +177,14 @@ export async function updateResumeData(
 ): Promise<{ success: boolean; error?: string }> {
   try {
     await assertOwnership(userId);
+    const encryptedParsedData = await encryptParsedResumePii(parsedData);
     await db
       .collection("users")
       .doc(userId)
       .collection("resumes")
       .doc(resumeId)
       .update({
-        parsedData,
+        parsedData: encryptedParsedData,
         updatedAt: new Date().toISOString()
       });
 
@@ -190,6 +215,68 @@ export async function saveAtsAnalysis(
     return { success: true };
   } catch (error: any) {
     console.error("Error saving ATS analysis:", error);
+    return { success: false, error: error.message };
+  }
+}
+
+/**
+ * Soft-deletes a resume and schedules hard purge after 90 days.
+ */
+export async function softDeleteResume(
+  userId: string,
+  resumeId: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    await assertOwnership(userId);
+    const now = new Date();
+    const purgeDate = new Date(now.getTime() + RETENTION_DAYS * 24 * 60 * 60 * 1000);
+
+    await db
+      .collection("users")
+      .doc(userId)
+      .collection("resumes")
+      .doc(resumeId)
+      .update({
+        deletedAt: now.toISOString(),
+        purgeAfter: purgeDate.toISOString(),
+        updatedAt: now.toISOString(),
+      });
+
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error soft-deleting resume:", error);
+    return { success: false, error: error.message };
+  }
+}
+
+/**
+ * Immediately hard-deletes all resume data for the authenticated user ("Delete My Data").
+ */
+export async function deleteMyResumeData(
+  userId: string
+): Promise<{ success: boolean; deletedCount?: number; error?: string }> {
+  try {
+    await assertOwnership(userId);
+    const resumesSnap = await db
+      .collection("users")
+      .doc(userId)
+      .collection("resumes")
+      .get();
+
+    const batch = db.batch();
+    resumesSnap.docs.forEach((doc: any) => {
+      batch.delete(doc.ref);
+    });
+    batch.set(
+      db.collection("users").doc(userId),
+      { resumeData: null, onboarded: false, updatedAt: new Date().toISOString() },
+      { merge: true }
+    );
+    await batch.commit();
+
+    return { success: true, deletedCount: resumesSnap.size };
+  } catch (error: any) {
+    console.error("Error purging user resume data:", error);
     return { success: false, error: error.message };
   }
 }
