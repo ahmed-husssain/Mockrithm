@@ -1,9 +1,29 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/actions/auth.action";
+import { db } from "@/firebase/admin";
+import { getAuth } from "firebase-admin/auth";
 import { interviewLanguages } from "@/constants";
 import { fetchGroq } from "@/lib/apiKeyManager";
 
 export async function POST(request: Request) {
+  // 1. Verify Firebase ID token from Authorization header (defense-in-depth)
+  const authHeader = request.headers.get("authorization") || "";
+  const firebaseToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+  if (firebaseToken) {
+    try {
+      const decoded = await getAuth().verifyIdToken(firebaseToken);
+      // Sync role from Firebase custom claims
+      if (decoded.admin === true) {
+        await db.collection("users").doc(decoded.uid).set(
+          { role: "Admin" },
+          { merge: true }
+        );
+      }
+    } catch (err: any) {
+      console.error("[meow/tts] Invalid Firebase token:", err.message);
+    }
+  }
+
   const user = await getCurrentUser();
   if (!user) {
      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

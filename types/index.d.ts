@@ -58,6 +58,7 @@ interface User {
   imageUrl?: string;
   tier?: "freemium" | "premium" | "pro";
   billingInterval?: "monthly" | "annual" | "lifetime";
+  subscriptionStatus?: string;
   onboarded?: boolean;
   resumeData?: any;
   country?: string;

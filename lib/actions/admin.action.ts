@@ -645,7 +645,7 @@ export async function getBlogs() {
   try {
     if (!db) {
       console.warn("Firebase Admin Firestore is not initialized. Returning empty blogs array.");
-      return [];
+      return { success: true, data: [] as any[] };
     }
     const querySnapshot = await db.collection("blogs").get();
     let blogs = querySnapshot.docs.map((doc: any) => ({
