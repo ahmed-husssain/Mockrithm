@@ -61,3 +61,6 @@ test_whisper_models.js
 ahmed.json
 ali.json
 
+# local brag skill assets
+.agents/skills/brag/
+

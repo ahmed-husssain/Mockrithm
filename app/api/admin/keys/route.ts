@@ -4,7 +4,7 @@ import { db } from "@/firebase/admin";
 import { getAuth } from "firebase-admin/auth";
 import { apiKeyManager } from "@/lib/apiKeyManager";
 
-export async function GET() {
+export async function GET(request: Request) {
   // 1. Verify Firebase ID token from Authorization header
   const authHeader = request.headers.get("authorization") || "";
   const firebaseToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";

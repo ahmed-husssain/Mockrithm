@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/actions/auth.action";
 import { getAuth } from "firebase-admin/auth";
 
-export async function GET() {
+export async function GET(request: Request) {
   // 1. Verify Firebase ID token from Authorization header
   const authHeader = request.headers.get("authorization") || "";
   const firebaseToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";

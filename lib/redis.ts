@@ -38,17 +38,21 @@ export async function getKeyMetrics(key: string): Promise<{
   try {
     const data = await redis.hgetall(`apikey:${key}`);
     if (!data || Object.keys(data).length === 0) return null;
+    const parseIntOr = (val: unknown, fallback: number): number => {
+      const parsed = parseInt(val as string, 10);
+      return Number.isNaN(parsed) ? fallback : parsed;
+    };
     return {
-      remainingTokens: parseInt(data.remainingTokens as string, 10) || 100000,
-      remainingRequests: parseInt(data.remainingRequests as string, 10) || 1000,
-      limitTokens: parseInt(data.limitTokens as string, 10) || 100000,
-      limitRequests: parseInt(data.limitRequests as string, 10) || 1000,
-      resetTokensAt: parseInt(data.resetTokensAt as string, 10) || 0,
-      resetRequestsAt: parseInt(data.resetRequestsAt as string, 10) || 0,
-      blockedUntil: parseInt(data.blockedUntil as string, 10) || 0,
-      remainingAudios: parseInt(data.remainingAudios as string, 10) || 100,
-      limitAudios: parseInt(data.limitAudios as string, 10) || 100,
-      resetAudiosAt: parseInt(data.resetAudiosAt as string, 10) || 0,
+      remainingTokens: parseIntOr(data.remainingTokens, 100000),
+      remainingRequests: parseIntOr(data.remainingRequests, 1000),
+      limitTokens: parseIntOr(data.limitTokens, 100000),
+      limitRequests: parseIntOr(data.limitRequests, 1000),
+      resetTokensAt: parseIntOr(data.resetTokensAt, 0),
+      resetRequestsAt: parseIntOr(data.resetRequestsAt, 0),
+      blockedUntil: parseIntOr(data.blockedUntil, 0),
+      remainingAudios: parseIntOr(data.remainingAudios, 100),
+      limitAudios: parseIntOr(data.limitAudios, 100),
+      resetAudiosAt: parseIntOr(data.resetAudiosAt, 0),
     };
   } catch (err) {
     console.warn("[redis] Failed to get key metrics:", err);
@@ -69,17 +73,16 @@ export async function setKeyMetrics(key: string, metrics: {
   resetAudiosAt?: number;
 }, ttlSeconds = 86400) {
   try {
+    const fields: Record<string, number> = {};
+    for (const [field, value] of Object.entries(metrics)) {
+      if (value !== undefined) {
+        fields[field] = value;
+      }
+    }
     const pipeline = redis.pipeline();
-    if (metrics.remainingTokens !== undefined) pipeline.hset(`apikey:${key}`, "remainingTokens", metrics.remainingTokens);
-    if (metrics.remainingRequests !== undefined) pipeline.hset(`apikey:${key}`, "remainingRequests", metrics.remainingRequests);
-    if (metrics.limitTokens !== undefined) pipeline.hset(`apikey:${key}`, "limitTokens", metrics.limitTokens);
-    if (metrics.limitRequests !== undefined) pipeline.hset(`apikey:${key}`, "limitRequests", metrics.limitRequests);
-    if (metrics.resetTokensAt !== undefined) pipeline.hset(`apikey:${key}`, "resetTokensAt", metrics.resetTokensAt);
-    if (metrics.resetRequestsAt !== undefined) pipeline.hset(`apikey:${key}`, "resetRequestsAt", metrics.resetRequestsAt);
-    if (metrics.blockedUntil !== undefined) pipeline.hset(`apikey:${key}`, "blockedUntil", metrics.blockedUntil);
-    if (metrics.remainingAudios !== undefined) pipeline.hset(`apikey:${key}`, "remainingAudios", metrics.remainingAudios);
-    if (metrics.limitAudios !== undefined) pipeline.hset(`apikey:${key}`, "limitAudios", metrics.limitAudios);
-    if (metrics.resetAudiosAt !== undefined) pipeline.hset(`apikey:${key}`, "resetAudiosAt", metrics.resetAudiosAt);
+    if (Object.keys(fields).length > 0) {
+      pipeline.hset(`apikey:${key}`, fields);
+    }
     pipeline.expire(`apikey:${key}`, ttlSeconds);
     await pipeline.exec();
   } catch (err) {

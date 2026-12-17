@@ -1,23 +1,21 @@
 import { NextResponse } from "next/server";
 import { getAuth } from "firebase-admin/auth";
 import { db } from "@/firebase/admin";
-import { NextRequest } from "next/server";
+import crypto from "crypto";
 
 // Verify webhook signature from Clerk
-function verifyWebhookSignature(req: NextRequest, secret: string): boolean {
+function verifyWebhookSignature(req: Request, rawBody: string, secret: string): boolean {
   const signature = req.headers.get("clerk-webhook-signature") || "";
   const timestamp = req.headers.get("clerk-webhook-timestamp") || "";
 
   // Construct the payload string for verification
   const url = new URL(req.url);
   const path = url.pathname;
-  const body = req.text?.() || "";
 
   // Clerk uses HMAC SHA256 signature
-  const crypto = require("crypto");
   const hmac = crypto.createHmac("sha256", secret);
   hmac.update(`${timestamp}.${path}`);
-  hmac.update(body);
+  hmac.update(rawBody);
   const expectedSignature = hmac.digest("hex");
 
   const signatureParts = signature.split(",");
@@ -32,7 +30,6 @@ function verifyWebhookSignature(req: NextRequest, secret: string): boolean {
 
 export async function POST(request: Request) {
   try {
-    const req = request.nextRequest || request;
     const secret = process.env.CLERK_WEBHOOK_SECRET;
 
     if (!secret) {
@@ -43,12 +40,13 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!verifyWebhookSignature(req, secret)) {
+    const rawBody = await request.text();
+    if (!verifyWebhookSignature(request, rawBody, secret)) {
       console.error("[Clerk Webhook] Invalid signature");
       return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
     }
 
-    const body = await req.json();
+    const body = JSON.parse(rawBody);
     const { type, data } = body;
 
     if (!type || !data?.id) {
@@ -74,7 +72,7 @@ export async function POST(request: Request) {
 
     // Handle Firebase Auth custom claims
     if (type === "user.created" || type === "user.updated") {
-      const customClaims = {};
+      const customClaims: Record<string, boolean> = {};
 
       if (role === "Admin") {
         customClaims.admin = true;
