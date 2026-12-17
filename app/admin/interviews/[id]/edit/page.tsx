@@ -148,7 +148,7 @@ export default function EditInterviewPage() {
   useEffect(() => {
     if (!id) return;
     const ref = doc(db, "interviews", id);
-    const unsub = onSnapshot(ref, (snap) => {
+    const unsub = onSnapshot(ref, (snap: any) => {
       if (!snap.exists()) {
         setLoaded(true);
         return;

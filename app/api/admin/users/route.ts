@@ -1,15 +1,10 @@
 import { db } from "@/firebase/admin";
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/actions/auth.action";
+import { adminGuard, toAdminAuthResponse } from "@/lib/auth/adminGuard";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const user = await getCurrentUser();
-    const isAdmin = user && user.role?.toLowerCase() === "admin";
-
-    if (!user || !isAdmin) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
+    await adminGuard(request);
 
     const querySnapshot = await db.collection("users").get();
     const users = querySnapshot.docs.map((doc: any) => ({
@@ -22,6 +17,8 @@ export async function GET() {
     }));
     return NextResponse.json(users);
   } catch (error) {
+    const authRes = toAdminAuthResponse(error);
+    if (authRes) return authRes;
     console.error("Failed to fetch users:", error);
     return NextResponse.json({ error: "Failed to fetch users" }, { status: 500 });
   }

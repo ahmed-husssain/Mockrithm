@@ -8,6 +8,7 @@ export interface User {
   resumeLink?: string
   tier?: "freemium" | "premium" | "pro" | null
   billingInterval?: "monthly" | "annual" | "lifetime" | null
+  subscriptionStatus?: string | null
   imageUrl?: string
 }
 
