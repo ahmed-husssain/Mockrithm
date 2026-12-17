@@ -1,20 +1,10 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/actions/auth.action";
 import { fetchGroq } from "@/lib/apiKeyManager";
+import { checkRateLimit } from "@/lib/redis";
 
-// Simple in-memory per-user rate limiter (60 requests per minute)
-const rateLimitMap = new Map<string, number[]>();
+const RATE_LIMIT_MAX = 30;
 const RATE_LIMIT_WINDOW_MS = 60_000;
-const RATE_LIMIT_MAX = 60;
-
-function checkRateLimit(userId: string): boolean {
-  const now = Date.now();
-  const timestamps = (rateLimitMap.get(userId) || []).filter(t => now - t < RATE_LIMIT_WINDOW_MS);
-  if (timestamps.length >= RATE_LIMIT_MAX) return false;
-  timestamps.push(now);
-  rateLimitMap.set(userId, timestamps);
-  return true;
-}
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();

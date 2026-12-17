@@ -3,6 +3,7 @@ import { generateText, generateObject } from "ai";
 import { google } from "@ai-sdk/google";
 import { z } from "zod";
 import { db } from "@/firebase/admin";
+import { getAuth } from "firebase-admin/auth";
 import { getRandomInterviewCover } from "@/lib/utils";
 import { getCurrentUser } from "@/lib/actions/auth.action";
 
@@ -31,6 +32,25 @@ export async function POST(request: Request) {
         { error: "Required fields are missing." },
         { status: 400 }
       );
+    }
+
+    // 1. Verify Firebase ID token from Authorization header (defense-in-depth)
+    const authHeader = request.headers.get("authorization") || "";
+    const firebaseToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+    if (firebaseToken) {
+      try {
+        const decoded = await getAuth().verifyIdToken(firebaseToken);
+        // Sync role from Firebase custom claims
+        if (decoded.admin === true) {
+          await db.collection("users").doc(decoded.uid).set(
+            { role: "Admin" },
+            { merge: true }
+          );
+        }
+      } catch (err: any) {
+        console.error("[interview/create] Invalid Firebase token:", err.message);
+        // Continue with Clerk auth only; token verification is defense-in-depth, not blocking
+      }
     }
 
     const currentUser = await getCurrentUser();

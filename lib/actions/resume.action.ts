@@ -3,7 +3,7 @@
 import { cache } from "react";
 import { db } from "@/firebase/admin";
 import { ResumeDocument, ParsedResume, AtsScoreResult } from "@/types/resume";
-import { assertOwnership } from "@/lib/actions/getAuthenticatedUserId";
+import { assertOwnership } from "@/lib/actions/getAuthenticatedUserId";
 
 export async function saveParsedResume(params: {
   userId: string;
