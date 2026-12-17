@@ -129,7 +129,7 @@ export async function getLeaderboardData({
     const usersSnap = await db.collection("users").get();
     let candidates: LeaderboardUser[] = [];
 
-    usersSnap.forEach((doc) => {
+    usersSnap.forEach((doc: any) => {
       const data = doc.data();
       const name = data.name || "Candidate";
       const email = data.email || "";

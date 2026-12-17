@@ -205,10 +205,10 @@ export default function AuthLayout({
         where("caller", "==", userName)
       );
 
-      unsubCaller = onSnapshot(qCaller, (snap) => {
+      unsubCaller = onSnapshot(qCaller, (snap: any) => {
         const active = snap.docs
-          .map(d => ({ id: d.id, ...d.data() as any }))
-          .find(c => c.status === "ringing" || c.status === "connected");
+          .map((d: any) => ({ id: d.id, ...d.data() as any }))
+          .find((c: any) => c.status === "ringing" || c.status === "connected");
         if (active) {
           setActiveCallDoc(active);
         } else {
@@ -218,7 +218,7 @@ export default function AuthLayout({
             return prev;
           });
         }
-      }, (err) => {
+      }, (err: any) => {
         console.error("Caller listener error:", err);
       });
 
@@ -228,10 +228,10 @@ export default function AuthLayout({
         where("receiver", "==", userName)
       );
 
-      unsubReceiver = onSnapshot(qReceiver, (snap) => {
+      unsubReceiver = onSnapshot(qReceiver, (snap: any) => {
         const active = snap.docs
-          .map(d => ({ id: d.id, ...d.data() as any }))
-          .find(c => c.status === "ringing" || c.status === "connected");
+          .map((d: any) => ({ id: d.id, ...d.data() as any }))
+          .find((c: any) => c.status === "ringing" || c.status === "connected");
         if (active) {
           setActiveCallDoc(active);
         } else {
@@ -240,7 +240,7 @@ export default function AuthLayout({
             return prev;
           });
         }
-      }, (err) => {
+      }, (err: any) => {
         console.error("Receiver listener error:", err);
       });
     };
@@ -355,29 +355,29 @@ export default function AuthLayout({
               await peerConnection.setLocalDescription(offer);
               await updateDoc(callDocRef, { offer: { sdp: offer.sdp, type: offer.type } });
 
-              unsubCall = onSnapshot(callDocRef, async (snap) => {
+              unsubCall = onSnapshot(callDocRef, async (snap: any) => {
                 const data = snap.data();
                 if (data?.answer && !peerConnection.currentRemoteDescription) {
                   await peerConnection.setRemoteDescription(new RTCSessionDescription(data.answer));
                 }
-              }, (err) => {
+              }, (err: any) => {
                 console.error("WebRTC call doc listener error:", err);
               });
 
               const candCol = collection(db, "calls", activeCallDoc.id, "receiverCandidates");
-              unsubCandidates = onSnapshot(candCol, (snap) => {
-                snap.docChanges().forEach(async (change) => {
+              unsubCandidates = onSnapshot(candCol, (snap: any) => {
+                snap.docChanges().forEach(async (change: any) => {
                   if (change.type === "added") {
                     try {
                       await peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
                     } catch (e) { console.error(e); }
                   }
                 });
-              }, (err) => {
+              }, (err: any) => {
                 console.error("WebRTC receiver candidate listener error:", err);
               });
             } else {
-              unsubCall = onSnapshot(callDocRef, async (snap) => {
+              unsubCall = onSnapshot(callDocRef, async (snap: any) => {
                 const data = snap.data();
                 if (data?.offer && !peerConnection.currentRemoteDescription) {
                   await peerConnection.setRemoteDescription(new RTCSessionDescription(data.offer));
@@ -385,20 +385,20 @@ export default function AuthLayout({
                   await peerConnection.setLocalDescription(answer);
                   await updateDoc(callDocRef, { answer: { sdp: answer.sdp, type: answer.type } });
                 }
-              }, (err) => {
+              }, (err: any) => {
                 console.error("WebRTC call doc listener error:", err);
               });
 
               const candCol = collection(db, "calls", activeCallDoc.id, "callerCandidates");
-              unsubCandidates = onSnapshot(candCol, (snap) => {
-                snap.docChanges().forEach(async (change) => {
+              unsubCandidates = onSnapshot(candCol, (snap: any) => {
+                snap.docChanges().forEach(async (change: any) => {
                   if (change.type === "added") {
                     try {
                       await peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
                     } catch (e) { console.error(e); }
                   }
                 });
-              }, (err) => {
+              }, (err: any) => {
                 console.error("WebRTC caller candidate listener error:", err);
               });
             }

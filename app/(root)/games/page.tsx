@@ -412,7 +412,7 @@ function GamesPageContent() {
       const { doc, onSnapshot } = await import("firebase/firestore");
       const { db } = await import("@/firebase/client");
 
-      return onSnapshot(doc(db, "users", clerkUser.id), (snap) => {
+      return onSnapshot(doc(db, "users", clerkUser.id), (snap: any) => {
         if (snap.exists()) {
           const data = snap.data();
           const fl = data.gamesFriends || [];
@@ -423,7 +423,7 @@ function GamesPageContent() {
             return prev;
           });
         }
-      }, (err) => {
+      }, (err: any) => {
         console.error("Friends list listener error:", err);
       });
     };
@@ -445,9 +445,9 @@ function GamesPageContent() {
       const { db } = await import("@/firebase/client");
 
       const q = query(collection(db, "users"), where("name", "in", friendsList.slice(0, 30)));
-      return onSnapshot(q, (snapshot) => {
+      return onSnapshot(q, (snapshot: any) => {
         const presence: Record<string, { status: string; lastActive: any }> = {};
-        snapshot.docs.forEach(doc => {
+        snapshot.docs.forEach((doc: any) => {
           const data = doc.data();
           presence[data.name] = {
             status: data.status || "offline",
@@ -455,7 +455,7 @@ function GamesPageContent() {
           };
         });
         setFriendsPresence(presence);
-      }, (err) => {
+      }, (err: any) => {
         console.error("Friends presence listener error:", err);
       });
     };
@@ -478,9 +478,9 @@ function GamesPageContent() {
         where("receiverUsername", "==", userNameDisplay),
         where("status", "==", "pending")
       );
-      const unsubRec = onSnapshot(qRec, (snapshot) => {
-        setReceivedRequests(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-      }, (err) => {
+      const unsubRec = onSnapshot(qRec, (snapshot: any) => {
+        setReceivedRequests(snapshot.docs.map((doc: any) => ({ id: doc.id, ...doc.data() })));
+      }, (err: any) => {
         console.error("Received requests listener error:", err);
       });
 
@@ -489,9 +489,9 @@ function GamesPageContent() {
         where("senderUsername", "==", userNameDisplay),
         where("status", "==", "pending")
       );
-      const unsubSent = onSnapshot(qSent, (snapshot) => {
-        setSentRequests(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-      }, (err) => {
+      const unsubSent = onSnapshot(qSent, (snapshot: any) => {
+        setSentRequests(snapshot.docs.map((doc: any) => ({ id: doc.id, ...doc.data() })));
+      }, (err: any) => {
         console.error("Sent requests listener error:", err);
       });
 
@@ -523,8 +523,8 @@ function GamesPageContent() {
         orderBy("timestamp", "asc")
       );
 
-      return onSnapshot(q, (snapshot) => {
-        const list = snapshot.docs.map(doc => {
+      return onSnapshot(q, (snapshot: any) => {
+        const list = snapshot.docs.map((doc: any) => {
           const data = doc.data();
           const t = data.timestamp?.toDate?.() || new Date();
           const timeStr = t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -545,7 +545,7 @@ function GamesPageContent() {
 
         // Mark incoming messages as read/seen in Firestore
         if (!isGlobal) {
-          const unreadDocs = snapshot.docs.filter(doc => {
+          const unreadDocs = snapshot.docs.filter((doc: any) => {
             const data = doc.data();
             return data.sender === selectedFriend && data.receiver === userNameDisplay && data.status !== "seen";
           });
@@ -558,7 +558,7 @@ function GamesPageContent() {
             });
           }
         }
-      }, (err) => {
+      }, (err: any) => {
         console.error("Chat messages listener error:", err);
       });
     };
