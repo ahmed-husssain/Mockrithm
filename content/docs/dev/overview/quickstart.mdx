@@ -104,11 +104,17 @@ The `FIREBASE_PRIVATE_KEY` must be enclosed in double quotes (`"`) and have all 
 
 To verify that your installation is fully functional, run the following validation scripts:
 
-<Tabs items={['Build Check', 'Linting Checks', 'Firestore Rules']}>
+<Tabs items={['Build Check', 'Unit Tests', 'Linting Checks', 'Firestore Rules']}>
   <Tab value="Build Check">
     Verify the Next.js compilation works:
     ```bash
     npm run build
+    ```
+  </Tab>
+  <Tab value="Unit Tests">
+    Run the Vitest suite in `__tests__/`:
+    ```bash
+    npm test
     ```
   </Tab>
   <Tab value="Linting Checks">

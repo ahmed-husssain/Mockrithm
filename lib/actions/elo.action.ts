@@ -3,6 +3,7 @@
 import { db } from "@/firebase/admin";
 import { calculateEloChange, normalizeRoleName } from "@/lib/utils/elo";
 import { getCurrentUser } from "@/lib/actions/auth.action";
+import { assertOwnership } from "@/lib/actions/getAuthenticatedUserId";
 
 export interface UpdateEloParams {
   userId: string;
@@ -33,6 +34,7 @@ export async function updateUserEloRating(params: UpdateEloParams) {
   if (!userId) return null;
 
   try {
+    await assertOwnership(userId);
     const userRef = db.collection("users").doc(userId);
     const userSnap = await userRef.get();
 
@@ -211,6 +213,8 @@ export async function getUserEloProfile(userId?: string) {
       const currentUser = await getCurrentUser();
       if (!currentUser) return null;
       targetUserId = currentUser.id;
+    } else {
+      await assertOwnership(targetUserId);
     }
 
     const userSnap = await db.collection("users").doc(targetUserId).get();

@@ -64,7 +64,7 @@ export async function POST(request: Request) {
         });
       });
 
-      return new Response(audioBuffer, {
+      return new Response(audioBuffer as unknown as BodyInit, {
         status: 200,
         headers: {
           "Content-Type": "audio/mpeg",

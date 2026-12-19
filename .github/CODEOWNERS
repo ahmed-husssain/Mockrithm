@@ -1,0 +1,11 @@
+# Require explicit owner review on security-sensitive and core configuration paths
+* @ahmed-husssain @RoaraxAli
+/.github/ @ahmed-husssain @RoaraxAli
+/app/api/ @ahmed-husssain @RoaraxAli
+/lib/auth/ @ahmed-husssain @RoaraxAli
+/lib/actions/ @ahmed-husssain @RoaraxAli
+/lib/crypto/ @ahmed-husssain @RoaraxAli
+/firebase/ @ahmed-husssain @RoaraxAli
+/proxy.ts @ahmed-husssain @RoaraxAli
+/next.config.ts @ahmed-husssain @RoaraxAli
+/vercel.json @ahmed-husssain @RoaraxAli

@@ -86,10 +86,14 @@ By default, developer sandboxes target `sandbox.api.mockrithm.me` with sandbox t
 
 | Endpoint | Method | Authentication | Purpose |
 | :--- | :--- | :--- | :--- |
-| `/api/auth/sync` | `POST` | Clerk Session Token | Synchronizes newly registered Clerk user profiles to Firestore collections. |
-| `/api/resume/parse` | `POST` | Bearer JWT | Parses uploaded PDF documents and returns structured JSON schema values. |
-| `/api/resume/autofix` | `POST` | Bearer JWT | Runs Google Gemini optimizations to fix spacing and ATS keyword gaps. |
-| `/api/payment/session` | `POST` | Bearer JWT | Initializes Stripe Checkout session based on selected pricing plans. |
+| `/api/clerk/webhook` | `POST` | Clerk Webhook Signature | Synchronizes Clerk user events to Firestore collections. |
+| `/api/resume/upload` | `POST` | Session (`getCurrentUser`) | Extracts text from PDF uploads (`pdf-parse`) and parses structured JSON via Gemini. |
+| `/api/resume/score` | `POST` | Session (`getCurrentUser`) | Evaluates parsed resume JSON against an optional job description for ATS scoring. |
+| `/api/resume/autofix` | `POST` | Session (`getCurrentUser`) | Runs AI optimizations to fix formatting and ATS keyword gaps. |
+| `/api/payment/init` | `POST` | Session / Auth | Initializes payment checkout session based on selected pricing plans. |
+| `/api/interview/analyze-star` | `POST` | Session / Auth | Evaluates interview responses against the STAR framework. |
+| `/api/meow/chat` | `POST` | Session / Auth | Powers the Meow AI assistant chat (alongside `stt`, `tts`, `limits`, and `status`). |
+| `/api/maintenance` | `GET` / `POST` | Public `GET` / Admin | Exposes and toggles dynamic maintenance mode state checked by `proxy.ts`. |
 
 ---
 

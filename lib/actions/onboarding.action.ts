@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "@/firebase/admin";
+import { assertOwnership } from "@/lib/actions/getAuthenticatedUserId";
 
 export async function saveOnboardingData(params: {
   userId: string;
@@ -13,6 +14,7 @@ export async function saveOnboardingData(params: {
   summary: string;
 }) {
   try {
+    await assertOwnership(params.userId);
     const { userId, country, role, rawText, parsedData, atsAnalysis, fixedParsedData, summary } = params;
 
     // Save to user doc: country, targetRole, onboarded: true, and resumeData

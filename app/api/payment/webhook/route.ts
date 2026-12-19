@@ -9,27 +9,45 @@ export async function POST(request: Request) {
     const rawBody = await request.text();
     const signatureHeader = request.headers.get("paddle-signature") || "";
 
-    // Verify Paddle Webhook Signature strictly if secret is provided
-    if (webhookSecret && signatureHeader) {
-      const parts = signatureHeader.split(";").reduce((acc, part) => {
-        const [k, v] = part.split("=");
-        if (k && v) acc[k.trim()] = v.trim();
-        return acc;
-      }, {} as Record<string, string>);
+    if (!webhookSecret) {
+      console.error("[Paddle Webhook] PADDLE_WEBHOOK_SECRET_KEY is not configured");
+      return NextResponse.json({ error: "Webhook secret not configured" }, { status: 500 });
+    }
 
-      const ts = parts["ts"];
-      const h1 = parts["h1"];
+    if (!signatureHeader) {
+      console.error("[Paddle Webhook] Missing paddle-signature header");
+      return NextResponse.json({ error: "Missing signature" }, { status: 401 });
+    }
 
-      if (ts && h1) {
-        const hmac = crypto.createHmac("sha256", webhookSecret);
-        hmac.update(`${ts}:${rawBody}`);
-        const expectedH1 = hmac.digest("hex");
+    const parts = signatureHeader.split(";").reduce((acc, part) => {
+      const [k, v] = part.split("=");
+      if (k && v) acc[k.trim()] = v.trim();
+      return acc;
+    }, {} as Record<string, string>);
 
-        if (expectedH1 !== h1) {
-          console.error("[Paddle Webhook] Signature verification failed");
-          return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
-        }
-      }
+    const ts = parts["ts"];
+    const h1 = parts["h1"];
+
+    if (!ts || !h1) {
+      console.error("[Paddle Webhook] Malformed paddle-signature header");
+      return NextResponse.json({ error: "Invalid signature format" }, { status: 401 });
+    }
+
+    const tsNum = Number(ts);
+    if (Number.isNaN(tsNum) || Math.abs(Math.floor(Date.now() / 1000) - tsNum) > 300) {
+      console.error("[Paddle Webhook] Signature timestamp expired or invalid");
+      return NextResponse.json({ error: "Expired signature" }, { status: 401 });
+    }
+
+    const hmac = crypto.createHmac("sha256", webhookSecret);
+    hmac.update(`${ts}:${rawBody}`);
+    const expectedH1 = hmac.digest("hex");
+
+    const expectedBuf = Buffer.from(expectedH1, "utf8");
+    const actualBuf = Buffer.from(h1, "utf8");
+    if (expectedBuf.length !== actualBuf.length || !crypto.timingSafeEqual(expectedBuf, actualBuf)) {
+      console.error("[Paddle Webhook] Signature verification failed");
+      return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
     }
 
     // Dynamic IP Allowlist Check from https://api.paddle.com/ips

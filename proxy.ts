@@ -54,9 +54,19 @@ export default clerkMiddleware(async (auth, req) => {
 
     const redirectUrl = `https://resume.mockrithm.me${newPath}${req.nextUrl.search}`;
     const redirectRes = NextResponse.redirect(redirectUrl);
-    const origin = req.headers.get("origin") || "*";
-    redirectRes.headers.set("Access-Control-Allow-Origin", origin);
-    redirectRes.headers.set("Access-Control-Allow-Credentials", "true");
+    const origin = req.headers.get("origin") || "";
+    const allowedOrigins = new Set([
+      "https://mockrithm.me",
+      "https://www.mockrithm.me",
+      "https://resume.mockrithm.me",
+      "https://accounts.mockrithm.me",
+      ...(process.env.NODE_ENV !== "production" ? ["http://localhost:3000"] : []),
+    ]);
+    if (allowedOrigins.has(origin)) {
+      redirectRes.headers.set("Access-Control-Allow-Origin", origin);
+      redirectRes.headers.set("Access-Control-Allow-Credentials", "true");
+      redirectRes.headers.set("Vary", "Origin");
+    }
     redirectRes.headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
     redirectRes.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With, RSC, Next-Router-State-Tree, Next-Router-Prefetch");
     return redirectRes;

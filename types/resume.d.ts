@@ -66,4 +66,7 @@ export interface ResumeDocument {
   parsedData: ParsedResume;
   atsAnalysis?: AtsScoreResult;
   createdAt: string;
+  updatedAt?: string;
+  deletedAt?: string | null;
+  purgeAfter?: string | null;
 }
