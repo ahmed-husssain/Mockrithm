@@ -3,85 +3,70 @@ title: Routing & Middleware Architecture
 description: Comprehensive breakdown of Clerk authentication guards, dynamic subdomains resolution, and protected route handlers in Next.js.
 ---
 
-This document describes how Mockrithm handles request routing, authentication guards, and dynamic subdomain resolution in Next.js using Clerk Middleware.
+This document describes how Mockrithm handles request routing, authentication guards, maintenance mode, and subdomain resolution in Next.js 16 using `proxy.ts` (Clerk Middleware) and `vercel.json`.
 
 ---
 
-## 1. Middleware Architecture Overview
+## 1. Proxy & Subdomain Architecture Overview
 
-The system uses a single root `middleware.ts` file that executes before every route request. The middleware serves two main purposes:
+Mockrithm uses a root `proxy.ts` file (Next.js 16's replacement for `middleware.ts`) alongside host-based rewrites in `vercel.json`:
 
-1. **Authentication Guards:** Blocks unauthenticated requests from accessing private pages (like the user dashboard, settings, or mock interview sandbox).
-2. **Dynamic Subdomain Resolving:** Detects the host header (e.g., `docs.mockrithm.me`) and rewrites the incoming path to matching sub-folders (like `/documentation/*`) so that subdomain pages are served correctly under custom layouts.
+1. **Dynamic Maintenance Mode:** Queries `/api/maintenance` on incoming requests and redirects users to `/maintenance` when maintenance mode is active.
+2. **Resume Subdomain Redirects:** Redirects `/user/dashboard/resume/*` and `/user/resume/*` paths to `https://resume.mockrithm.me` with CORS headers for allowed origins.
+3. **Authentication Guards:** Protects private routes (`/user(.*)`, `/admin(.*)`, `/dashboard(.*)`, `/interview(.*)`, `/onboarding(.*)`) via `clerkMiddleware`, while bypassing auth checks for `docs.mockrithm.me`, `games.mockrithm.me`, and `blog.mockrithm.me`.
+4. **Subdomain Rewrites (`vercel.json`):** Maps `docs.mockrithm.me` to `/documentation/*`, `games.mockrithm.me` to `/games/*`, `blog.mockrithm.me` to `/blogs/*`, and `resume.mockrithm.me` to the resume workspace.
 
 ```mermaid
 graph TD
-    Request[Incoming HTTP Request] --> Middleware{Next.js middleware.ts}
-    Middleware --> HostCheck{Detect Subdomain}
-    
-    HostCheck -- docs.* --> RewriteDocs[Rewrite path to /documentation/:path]
-    HostCheck -- main/root --> AuthCheck{Check Route Protection}
-    
-    AuthCheck -- Private Route & Anonymous --> RedirectLogin[Redirect to /sign-in]
-    AuthCheck -- Private Route & Authenticated --> AllowDashboard[Forward to Dashboard Component]
-    AuthCheck -- Public Route --> AllowPublic[Forward to Landing Component]
-    
-    RewriteDocs --> RenderDocs[Render Fumadocs Layout]
+    Request[Incoming HTTP Request] --> Vercel[vercel.json Host Rewrites]
+    Vercel --> Proxy{Next.js proxy.ts}
+    Proxy --> Maint{Maintenance Mode?}
+    Maint -- Active --> RedirectMaint[Redirect to /maintenance]
+    Maint -- Inactive --> Subdomain{Subdomain / Resume Path?}
+
+    Subdomain -- /user/dashboard/resume --> RedirectResume[Redirect to resume.mockrithm.me]
+    Subdomain -- docs/games/blog.* --> BypassAuth[Bypass Auth Guard]
+    Subdomain -- Protected Route --> AuthCheck{Clerk Session Valid?}
+
+    AuthCheck -- Anonymous --> RedirectLogin[Redirect to /sign-in]
+    AuthCheck -- Authenticated --> AllowDashboard[Forward to Route]
 ```
 
 ---
 
-## 2. Middleware Implementation Blueprint
+## 2. Proxy Implementation Blueprint
 
-Here is the source code blueprint for `middleware.ts` configured for Clerk and subdomains routing:
+Here is the structure of `proxy.ts` configured with `clerkMiddleware` and `createRouteMatcher`:
 
 ```typescript
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
-// Define pages requiring authentication
 const isProtectedRoute = createRouteMatcher([
+  "/user(.*)",
+  "/admin(.*)",
   "/dashboard(.*)",
   "/interview(.*)",
-  "/admin(.*)",
-  "/user(.*)"
+  "/onboarding(.*)",
 ]);
 
-export default clerkMiddleware(async (auth, request) => {
-  const url = request.nextUrl.clone();
-  const host = request.headers.get("host") || "";
-  
-  // 1. Resolve Subdomains dynamically
-  if (host.startsWith("docs.")) {
-    // If user accesses docs.mockrithm.me, rewrite path internally to /documentation
-    url.pathname = `/documentation${url.pathname}`;
-    return NextResponse.rewrite(url);
-  }
-  
-  if (host.startsWith("blog.")) {
-    url.pathname = `/blog${url.pathname}`;
-    return NextResponse.rewrite(url);
-  }
+export default clerkMiddleware(async (auth, req) => {
+  const host = req.headers.get("host") || "";
+  const pathname = req.nextUrl.pathname;
 
-  // 2. Enforce authentication guards
-  if (isProtectedRoute(request)) {
+  // 1. Dynamic maintenance mode check via /api/maintenance
+  // 2. Redirect /user/dashboard/resume and /user/resume to https://resume.mockrithm.me
+  // 3. Bypass Clerk auth for docs.mockrithm.me, games.mockrithm.me, and blog.mockrithm.me
+  // 4. Enforce Clerk session on protected routes
+  if (isProtectedRoute(req)) {
     const session = await auth();
     if (!session.userId) {
-      // Redirect anonymous user to Sign-in route
-      return NextResponse.redirect(new URL("/sign-in", request.url));
+      return NextResponse.redirect(new URL("/sign-in", req.url));
     }
   }
 
   return NextResponse.next();
 });
-
-export const config = {
-  matcher: [
-    // Skip Next.js internals and static assets, but run for everything else
-    "/((?!_next|[^?]*\\.(?:html|css|js|jpe?g|png|gif|svg|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
-    "/(api|trpc)(.*)",
-  ],
-};
 ```
 
 ---
@@ -90,11 +75,13 @@ export const config = {
 
 Below is a summary of the internal path rewrites performed based on host headers:
 
-| Host Header Target | Example URL Request | Internal Rewrite Path | Resulting Page layout |
+| Host Header Target | Example URL Request | Internal Rewrite / Destination | Resulting Page Layout |
 | :--- | :--- | :--- | :--- |
-| `docs.mockrithm.me` | `https://docs.mockrithm.me/dev/groq` | `/documentation/dev/groq` | Serves the Groq documentation page |
-| `blog.mockrithm.me` | `https://blog.mockrithm.me/new-features` | `/blog/new-features` | Serves the specific blog article page |
-| `mockrithm.me` (Root) | `https://mockrithm.me/dashboard` | `/dashboard` | Protected dashboard workspace view |
+| `docs.mockrithm.me` | `https://docs.mockrithm.me` | `/documentation` | Serves the Fumadocs documentation layout |
+| `games.mockrithm.me` | `https://games.mockrithm.me` | `/games` | Serves interactive practice games |
+| `blog.mockrithm.me` | `https://blog.mockrithm.me` | `/blogs` | Serves the blog pages |
+| `resume.mockrithm.me` | `https://resume.mockrithm.me` | Resume Workspace | Serves the ATS resume workspace |
+| `mockrithm.me` (Root) | `https://mockrithm.me/user/dashboard` | `/user/dashboard` | Protected dashboard workspace view |
 
 <Callout type="warn" title="Subdomain Cookie Handling">
 Since authentication cookies are set on the root domain (`mockrithm.me`), make sure your Clerk settings allow **Wildcard Subdomains** (e.g. `.mockrithm.me`) so users remain logged in when navigating from `mockrithm.me` to `docs.mockrithm.me`.

@@ -32,66 +32,114 @@ graph TD
 
 ## 2. Server-Side Extraction Implementation
 
-The system processes files in an API route (`app/api/resume/parse/route.ts`) to avoid exposing file streams on client browsers.
+The system processes PDF uploads in `app/api/resume/upload/route.ts` to keep file parsing and LLM calls on the server. Because `pdf-parse` (`1.1.1`) / `pdfjs-dist` expects `DOMMatrix` in Node.js, the route polyfills `globalThis.DOMMatrix` and resolves `pdf-parse` via CommonJS `require` (configured in `next.config.ts` under `serverExternalPackages: ["pdf-parse"]`).
 
 ```typescript
-import { NextRequest, NextResponse } from "next/server";
-import pdf from "pdf-parse";
+import { NextResponse } from "next/server";
 import { generateObject } from "ai";
 import { google } from "@ai-sdk/google";
 import { z } from "zod";
+import { getCurrentUser } from "@/lib/actions/auth.action";
 
-// Define the schema for structured resume data
-const resumeSchema = z.object({
+const parsedResumeSchema = z.object({
   basics: z.object({
     name: z.string(),
-    email: z.string().email(),
+    label: z.string(),
+    email: z.string(),
     phone: z.string(),
     summary: z.string(),
   }),
-  work: z.array(z.object({
-    company: z.string(),
-    role: z.string(),
-    startDate: z.string(),
-    endDate: z.string().optional(),
-    highlights: z.array(z.string()),
-  })),
-  skills: z.array(z.string()),
+  work: z.array(
+    z.object({
+      company: z.string(),
+      position: z.string(),
+      startDate: z.string(),
+      endDate: z.string(),
+      highlights: z.array(z.string()),
+    })
+  ),
+  education: z.array(
+    z.object({
+      institution: z.string(),
+      studyType: z.string(),
+      area: z.string(),
+      endDate: z.string(),
+    })
+  ),
+  skills: z.array(z.string()).default([]),
+  projects: z.array(z.object({
+    name: z.string(),
+    description: z.string(),
+    technologies: z.array(z.string()).default([]),
+    link: z.string().optional(),
+  })).default([]),
+  certifications: z.array(z.object({
+    name: z.string(),
+    issuer: z.string(),
+    date: z.string(),
+  })).default([]),
+  socialLinks: z.array(z.object({
+    platform: z.string(),
+    url: z.string(),
+  })).default([]),
 });
 
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   try {
+    if (typeof globalThis.DOMMatrix === "undefined") {
+      (globalThis as any).DOMMatrix = class DOMMatrix {
+        constructor() {}
+      };
+    }
+
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const formData = await request.formData();
-    const file = formData.get("file") as File;
-    
+    const file = formData.get("file") as File | null;
+
     if (!file) {
-      return NextResponse.json({ error: "Missing file parameter" }, { status: 400 });
+      return NextResponse.json({ error: "No file provided" }, { status: 400 });
+    }
+    if (file.type !== "application/pdf") {
+      return NextResponse.json({ error: "File must be a PDF" }, { status: 400 });
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      return NextResponse.json({ error: "File size exceeds 5MB limit" }, { status: 400 });
     }
 
-    // 1. Extract raw bytes from the file
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
+    const buffer = await file.arrayBuffer();
+    const pdfModule = require("pdf-parse");
+    const pdfParseFunc = typeof pdfModule === "function" ? pdfModule : (pdfModule.default || pdfModule);
+    const pdfData = await pdfParseFunc(Buffer.from(buffer));
+    const extractedText = pdfData.text;
 
-    // 2. Parse text blocks from the PDF document
-    const pdfData = await pdf(buffer);
-    const rawText = pdfData.text;
-
-    if (!rawText || rawText.trim().length === 0) {
-      return NextResponse.json({ error: "No readable text found in PDF" }, { status: 422 });
+    if (!extractedText || extractedText.trim().length === 0) {
+      return NextResponse.json(
+        { error: "Could not extract text from the PDF. It might be scanned or empty." },
+        { status: 400 }
+      );
     }
 
-    // 3. Call Gemini to format the text into the Zod schema
     const { object } = await generateObject({
       model: google("gemini-2.5-flash"),
-      schema: resumeSchema,
-      prompt: `Parse this raw resume text into the required structured format.\n\nText:\n${rawText}`,
+      schema: parsedResumeSchema,
+      prompt: `...RAW RESUME TEXT:\n${extractedText}`,
     });
 
-    return NextResponse.json({ success: true, data: object });
-
-  } catch (error) {
-    console.error("Resume parsing handler encountered an error:", error);
-    return NextResponse.json({ error: "Parsing pipeline failed" }, { status: 500 });
+    return NextResponse.json({
+      rawText: extractedText,
+      parsedData: object,
+      fileName: file.name,
+    }, { status: 200 });
+  } catch (error: any) {
+    console.error("Error in resume upload API:", error);
+    return NextResponse.json(
+      { error: error.message || "Failed to process resume" },
+      { status: 500 }
+    );
   }
 }
 ```
@@ -108,9 +156,9 @@ Adjust the parsing settings using the variables below:
 
 | Setting Key | Target Value | Purpose |
 | :--- | :--- | :--- |
-| `maxFileSize` | `4MB` | Limits the file upload size to prevent buffer overflow. |
-| `supportedFormats` | `.pdf`, `.docx` | Formats processed by the parser. |
-| `timeoutLimit` | `10000ms` | Maximizes API execution limits before returning a timeout error. |
+| `maxFileSize` | `5MB` | Enforces the upload size limit (`5 * 1024 * 1024` bytes) in `app/api/resume/upload/route.ts` and `ResumeUploadWizard.tsx`. |
+| `supportedFormats` | `application/pdf` (`.pdf`) | Accepted MIME type validated on both client dropzone and server API. |
+| `model` | `gemini-2.5-flash` | Google Gemini model used via `@ai-sdk/google` for structured extraction and `/api/resume/score`. |
 
 ---
 
