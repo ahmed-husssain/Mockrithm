@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/actions/auth.action";
 import { fetchGroq } from "@/lib/apiKeyManager";
 import { checkRateLimit } from "@/lib/redis";
+import { logger } from "@/lib/logger";
 
 const RATE_LIMIT_MAX = 30;
 const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
       model = model || "openai/gpt-oss-120b";
     }
 
-    console.log(`[DEBUG] Routing chat completion request to Groq API (${model})...`);
+    logger.info(`[DEBUG] Routing chat completion request to Groq API (${model})...`);
     const groqPayload = {
       model: model,
       messages: (body.messages || []).slice(-30),

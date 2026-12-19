@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { logger } from "@/lib/logger";
 
 export async function POST(req: Request) {
   try {
@@ -30,8 +31,7 @@ export async function POST(req: Request) {
       );
     }
 
-    // Server-side logging for diagnostic traceability
-    console.log(`[Contact Submission] From: ${name.trim()} <${email.trim()}> - Received message: "${message.trim().slice(0, 100)}..."`);
+    logger.info("[Contact Submission] Received contact form submission");
 
     return NextResponse.json(
       {
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
       { status: 200 }
     );
   } catch (error) {
-    console.error("[Contact API Error]:", error);
+    logger.error("[Contact API Error]:", error);
     return NextResponse.json(
       { error: "An unexpected error occurred while processing your message." },
       { status: 500 }

@@ -15,6 +15,7 @@ import { EloLeaderboard } from "@/components/interview/EloLeaderboard";
 import { interviewer, interviewLanguages } from "@/constants";
 import { createFeedback } from "@/lib/actions/general.action";
 import { Button } from "@/components/ui/button";
+import { logger } from "@/lib/logger";
 
 enum CallStatus {
   INACTIVE = "INACTIVE",
@@ -125,7 +126,7 @@ const Agent = ({
   useEffect(() => {
     selectedSttRef.current = selectedStt;
     if (callStatus === CallStatus.ACTIVE) {
-      console.log(`[Agent.tsx] STT Engine changed to ${selectedStt}. Reinitializing...`);
+      logger.info(`[Agent.tsx] STT Engine changed to ${selectedStt}. Reinitializing...`);
       try {
         if (recognitionRef.current) {
           recognitionRef.current.abort();
@@ -344,7 +345,7 @@ const Agent = ({
     }
 
     const handleGenerateFeedback = async (messages: SavedMessage[]) => {
-      console.log("handleGenerateFeedback with WPM tracking");
+      logger.info("handleGenerateFeedback with WPM tracking");
       setIsGeneratingFeedback(true);
 
       const sumWpm = userWPMsRef.current.reduce((a, b) => a + b, 0);
@@ -398,7 +399,7 @@ const Agent = ({
             router.push(`/interview/${interviewId}/feedback`);
           }
         } else {
-          console.log("Error saving feedback");
+          logger.info("Error saving feedback");
           setIsGeneratingFeedback(false);
           if (typeof window !== "undefined" && window.location.hostname.includes("games.mockrithm.me")) {
             window.location.href = "https://mockrithm.me/";
@@ -407,7 +408,7 @@ const Agent = ({
           }
         }
       } catch (err) {
-        console.error("Failed to generate feedback:", err);
+        logger.error("Failed to generate feedback:", err);
         setIsGeneratingFeedback(false);
         if (typeof window !== "undefined" && window.location.hostname.includes("games.mockrithm.me")) {
           window.location.href = "https://mockrithm.me/";
@@ -538,7 +539,7 @@ const Agent = ({
         };
 
         utterance.onerror = (e) => {
-          console.error("Local synth error:", e);
+          logger.error("Local synth error:", e);
           setIsSpeaking(false);
           resolve();
         };
@@ -553,22 +554,22 @@ const Agent = ({
   const speakSentence = (text: string): Promise<void> => {
     return new Promise((resolve) => {
       const cleanText = text.replace(/\[END[-_ ]?CALL\]/gi, "").replace(/\[SHOW[-_ ]?SANDBOX\]/gi, "").replace(/[*#_`~[\]]/g, "").trim();
-      console.log(`[Agent.tsx] speakSentence called. Raw: "${text}", Cleaned: "${cleanText}"`);
+      logger.info(`[Agent.tsx] speakSentence called. Raw: "${text}", Cleaned: "${cleanText}"`);
       const hasSpeakableContent = /[\p{L}\p{N}]/u.test(cleanText);
       if (!cleanText || !hasSpeakableContent) {
-        console.log("[Agent.tsx] Empty or punctuation-only text, resolving speakSentence immediately.");
+        logger.info("[Agent.tsx] Empty or punctuation-only text, resolving speakSentence immediately.");
         resolve();
         return;
       }
 
       if (effectiveVoice === "local") {
-        console.log("[Agent.tsx] Effective voice is local. Using speakSentenceFallback.");
+        logger.info("[Agent.tsx] Effective voice is local. Using speakSentenceFallback.");
         speakSentenceFallback(cleanText).then(resolve);
         return;
       }
 
       const voiceName = effectiveVoice.startsWith("groq-") ? effectiveVoice.substring(5) : effectiveVoice;
-      console.log(`[Agent.tsx] Requesting TTS generation via API for voice: ${voiceName}...`);
+      logger.info(`[Agent.tsx] Requesting TTS generation via API for voice: ${voiceName}...`);
 
       fetch("/api/meow/tts", {
         method: "POST",
@@ -584,15 +585,15 @@ const Agent = ({
         .then(async (response) => {
           if (!response.ok) {
             const errBody = await response.text();
-            console.error(`[Agent.tsx] TTS API response error. Status: ${response.status}. Payload:`, errBody);
+            logger.error(`[Agent.tsx] TTS API response error. Status: ${response.status}. Payload:`, errBody);
             throw new Error(`TTS API error: ${response.status} - ${errBody}`);
           }
-          console.log("[Agent.tsx] TTS audio blob retrieved successfully.");
+          logger.info("[Agent.tsx] TTS audio blob retrieved successfully.");
           return response.blob();
         })
         .then((blob) => {
           if (!isCallActiveRef.current) {
-            console.log("[Agent.tsx] Call is inactive, discarding audio playback.");
+            logger.info("[Agent.tsx] Call is inactive, discarding audio playback.");
             resolve();
             return;
           }
@@ -606,7 +607,7 @@ const Agent = ({
           audioRef.current = audio;
 
           audio.addEventListener("ended", () => {
-            console.log("[Agent.tsx] TTS audio playback ended naturally.");
+            logger.info("[Agent.tsx] TTS audio playback ended naturally.");
             URL.revokeObjectURL(audioUrl);
             audioRef.current = null;
             setIsSpeaking(false);
@@ -614,10 +615,10 @@ const Agent = ({
           });
 
           audio.addEventListener("error", (e) => {
-            console.error("[Agent.tsx] Audio element failed to play audio stream:", e);
+            logger.error("[Agent.tsx] Audio element failed to play audio stream:", e);
             URL.revokeObjectURL(audioUrl);
             audioRef.current = null;
-            console.log("[Agent.tsx] Falling back to local browser synthesis due to audio error.");
+            logger.info("[Agent.tsx] Falling back to local browser synthesis due to audio error.");
             speakSentenceFallback(cleanText).then(resolve);
           });
 
@@ -625,16 +626,16 @@ const Agent = ({
             setIsSpeaking(true);
           });
 
-          console.log("[Agent.tsx] Starting playback of TTS audio stream...");
+          logger.info("[Agent.tsx] Starting playback of TTS audio stream...");
           audio.play().catch((playErr) => {
-            console.warn("[Agent.tsx] Autoplay policy blocked audio stream, falling back to local speech synth:", playErr);
+            logger.warn("[Agent.tsx] Autoplay policy blocked audio stream, falling back to local speech synth:", playErr);
             URL.revokeObjectURL(audioUrl);
             speakSentenceFallback(cleanText).then(resolve);
           });
         })
         .catch((err) => {
-          console.error("[Agent.tsx] TTS workflow failed:", err);
-          console.log("[Agent.tsx] Falling back to local browser synthesis...");
+          logger.error("[Agent.tsx] TTS workflow failed:", err);
+          logger.info("[Agent.tsx] Falling back to local browser synthesis...");
           speakSentenceFallback(cleanText).then(resolve);
         });
     });
@@ -657,7 +658,7 @@ const Agent = ({
     try {
       await speakSentence(nextSentence);
     } catch (e) {
-      console.error("Queue speech sentence error:", e);
+      logger.error("Queue speech sentence error:", e);
     } finally {
       isSpeakingActiveRef.current = false;
       processSpeechQueue();
@@ -743,7 +744,7 @@ const Agent = ({
   const startSpeechRecognition = () => {
     // Prevent starting the microphone if the AI is currently speaking, processing, or in greeting phase
     if (isSpeakingRef.current || isSpeakingActiveRef.current || isProcessingRef.current || isGreetingRef.current) {
-      console.log("[Agent.tsx] STT skipped: AI is currently speaking, processing, or greeting.");
+      logger.info("[Agent.tsx] STT skipped: AI is currently speaking, processing, or greeting.");
       return;
     }
 
@@ -753,18 +754,18 @@ const Agent = ({
     }
 
     if (!SpeechRecognition) {
-      console.error("[Agent.tsx] SpeechRecognition API is not supported in this browser.");
+      logger.error("[Agent.tsx] SpeechRecognition API is not supported in this browser.");
       return;
     }
 
     // Single-entry guard: never start two recognition instances at once.
     if (isListeningRef.current) {
-      console.log("[Agent.tsx] SpeechRecognition already listening. Skipping duplicate start.");
+      logger.info("[Agent.tsx] SpeechRecognition already listening. Skipping duplicate start.");
       return;
     }
     isListeningRef.current = true;
 
-    console.log("[Agent.tsx] Initializing new SpeechRecognition instance...");
+    logger.info("[Agent.tsx] Initializing new SpeechRecognition instance...");
     const rec = new SpeechRecognition();
     recognitionRef.current = rec; // Set immediately to ignore obsolete instances
     rec.continuous = false;    // Disabled to let natural single utterances finish and fire immediately
@@ -781,17 +782,17 @@ const Agent = ({
     // submitted exactly once and a duplicate "Listening... Speak now" never
     // appears from a glitch-triggered restart.
     const submitCapturedSpeech = (text: string) => {
-      console.log(`[Agent.tsx - STT SUBMIT] submitCapturedSpeech called. Text: "${text}". isProcessingRef=${isProcessingRef.current}, recognitionRefMatches=${recognitionRef.current === rec}, submittedThisTurnRef=${submittedThisTurnRef.current}`);
+      logger.info(`[Agent.tsx - STT SUBMIT] submitCapturedSpeech called (len=${text.length}). isProcessingRef=${isProcessingRef.current}, recognitionRefMatches=${recognitionRef.current === rec}, submittedThisTurnRef=${submittedThisTurnRef.current}`);
       if (recognitionRef.current !== rec) {
-        console.warn("[Agent.tsx - STT SUBMIT DISCARD] Obsolete instance mismatch.");
+        logger.warn("[Agent.tsx - STT SUBMIT DISCARD] Obsolete instance mismatch.");
         return;
       }
       if (!isCallActiveRef.current || isProcessingRef.current) {
-        console.warn(`[Agent.tsx - STT SUBMIT DISCARD] Call inactive or process busy. isCallActive=${isCallActiveRef.current}, isProcessing=${isProcessingRef.current}`);
+        logger.warn(`[Agent.tsx - STT SUBMIT DISCARD] Call inactive or process busy. isCallActive=${isCallActiveRef.current}, isProcessing=${isProcessingRef.current}`);
         return;
       }
       if (submittedThisTurnRef.current) {
-        console.warn("[Agent.tsx - STT SUBMIT DISCARD] Speech already submitted this turn.");
+        logger.warn("[Agent.tsx - STT SUBMIT DISCARD] Speech already submitted this turn.");
         return;
       }
       submittedThisTurnRef.current = true;
@@ -808,7 +809,7 @@ const Agent = ({
     };
 
     rec.onstart = () => {
-      console.log(`[Agent.tsx - STT START] SpeechRecognition session started. isListeningRef=${isListeningRef.current}, isProcessingRef=${isProcessingRef.current}, submittedThisTurnRef=${submittedThisTurnRef.current}`);
+      logger.info(`[Agent.tsx - STT START] SpeechRecognition session started. isListeningRef=${isListeningRef.current}, isProcessingRef=${isProcessingRef.current}, submittedThisTurnRef=${submittedThisTurnRef.current}`);
       isListeningRef.current = true;
       sessionFinal = "";
       sessionInterim = "";
@@ -817,16 +818,16 @@ const Agent = ({
 
     rec.onerror = (event: any) => {
       if (recognitionRef.current !== rec) {
-        console.log("[Agent.tsx] Obsolete recognition instance error. Discarding event.");
+        logger.info("[Agent.tsx] Obsolete recognition instance error. Discarding event.");
         return;
       }
-      console.error("[Agent.tsx] SpeechRecognition error event captured:", event.error);
+      logger.error("[Agent.tsx] SpeechRecognition error event captured:", event.error);
       if (event.error === "not-allowed") {
-        console.error("[Agent.tsx] Microphone access blocked or not allowed.");
+        logger.error("[Agent.tsx] Microphone access blocked or not allowed.");
         handleDisconnect();
         return;
       }
-      // On no-speech or other transient errors, just restart — but only if
+      // On no-speech or other transient errors, just restart â€” but only if
       // nothing has been submitted this turn and nothing is processing/speaking.
       if (
         event.error !== "aborted" &&
@@ -835,7 +836,7 @@ const Agent = ({
         !isProcessingRef.current &&
         !isSpeakingActiveRef.current
       ) {
-        console.log("[Agent.tsx] Transient SpeechRecognition error. Restarting in 300ms...");
+        logger.info("[Agent.tsx] Transient SpeechRecognition error. Restarting in 300ms...");
         setTimeout(() => {
           if (
             !submittedThisTurnRef.current &&
@@ -851,11 +852,11 @@ const Agent = ({
 
     rec.onresult = (event: any) => {
       if (recognitionRef.current !== rec) {
-        console.log("[Agent.tsx] Obsolete recognition result discarded.");
+        logger.info("[Agent.tsx] Obsolete recognition result discarded.");
         return;
       }
       if (!isCallActiveRef.current || isProcessingRef.current || submittedThisTurnRef.current) {
-        console.log("[Agent.tsx] Result discarded: call inactive, process busy, or already submitted.");
+        logger.info("[Agent.tsx] Result discarded: call inactive, process busy, or already submitted.");
         return;
       }
 
@@ -882,13 +883,13 @@ const Agent = ({
       sessionInterim = interimText;
 
       const displayText = (sessionFinal + sessionInterim).trim();
-      console.log(`[Agent.tsx] STT interim transcript: "${displayText}"`);
+      logger.info(`[Agent.tsx] STT interim transcript: "${displayText}"`);
       if (displayText.length > 0) {
         setLastMessage(displayText);
 
         // Duplex Interruption: If user starts speaking while AI is talking, pause AI instantly (skip during greetings)
         if (!isGreetingRef.current && (isSpeaking || audioRef.current) && displayText.split(/\s+/).length >= 2) {
-          console.log("[Agent.tsx] User interrupted AI. Pausing playback...");
+          logger.info("[Agent.tsx] User interrupted AI. Pausing playback...");
           if (audioRef.current) {
             try { audioRef.current.pause(); } catch(e) {}
           }
@@ -909,7 +910,7 @@ const Agent = ({
         const isCodingActive = codingProblemRef.current && (Date.now() - lastCodeTypedRef.current < 25000);
         if (isCodingActive) {
           silenceThreshold = 15000; // 15 seconds when active in editor
-          console.log("[Agent.tsx] Active coding detected. Extending silence threshold to 15s.");
+          logger.info("[Agent.tsx] Active coding detected. Extending silence threshold to 15s.");
         }
 
         // 2. Filler Word Bridging
@@ -917,20 +918,20 @@ const Agent = ({
         const endsWithFiller = /\b(um|uh|like|so|basically|well|wait|let me think|i mean|so basically|if i look at this)$/i.test(textLower);
         if (endsWithFiller) {
           silenceThreshold = Math.max(silenceThreshold, 5000); // 5 seconds grace period
-          console.log("[Agent.tsx] Filler word detected. Extending silence threshold to 5s.");
+          logger.info("[Agent.tsx] Filler word detected. Extending silence threshold to 5s.");
         }
 
         silenceTimerRef.current = setTimeout(() => {
-          console.log(`[Agent.tsx] Silence detected (${silenceThreshold / 1000}s). Submitting speech to AI...`);
+          logger.info(`[Agent.tsx] Silence detected (${silenceThreshold / 1000}s). Submitting speech to AI...`);
           submitCapturedSpeech(displayText);
         }, silenceThreshold);
       }
     };
 
     rec.onend = () => {
-      console.log("[Agent.tsx] SpeechRecognition session ended.");
+      logger.info("[Agent.tsx] SpeechRecognition session ended.");
       if (recognitionRef.current !== rec) {
-        console.log("[Agent.tsx] Obsolete recognition instance ended. Discarding event.");
+        logger.info("[Agent.tsx] Obsolete recognition instance ended. Discarding event.");
         return;
       }
       isListeningRef.current = false;
@@ -939,25 +940,25 @@ const Agent = ({
         silenceTimerRef.current = null;
       }
 
-      // If this turn's speech was already submitted, do nothing — no restart, no re-submit.
+      // If this turn's speech was already submitted, do nothing â€” no restart, no re-submit.
       if (submittedThisTurnRef.current) {
-        console.log("[Agent.tsx] STT session ended after submission. No further action.");
+        logger.info("[Agent.tsx] STT session ended after submission. No further action.");
         return;
       }
 
       if (!isCallActiveRef.current || isProcessingRef.current || isSpeakingActiveRef.current) {
-        console.log("[Agent.tsx] Discarding STT completion: state is active speaking or processing.");
+        logger.info("[Agent.tsx] Discarding STT completion: state is active speaking or processing.");
         return;
       }
 
       const capturedText = (sessionFinal + sessionInterim).trim();
-      console.log(`[Agent.tsx] STT session final captured text on end: "${capturedText}"`);
+      logger.info(`[Agent.tsx] STT session final captured text on end: "${capturedText}"`);
 
       if (capturedText.length > 1 && !submittedThisTurnRef.current) {
         submitCapturedSpeech(capturedText);
       } else {
         // Restart listening cleanly if session auto-stops empty
-        console.log("[Agent.tsx] STT session ended empty. Restarting in 150ms...");
+        logger.info("[Agent.tsx] STT session ended empty. Restarting in 150ms...");
         setTimeout(() => {
           if (
             !submittedThisTurnRef.current &&
@@ -975,7 +976,7 @@ const Agent = ({
     try {
       rec.start();
     } catch (e) {
-      console.error("[Agent.tsx] Exception starting SpeechRecognition:", e);
+      logger.error("[Agent.tsx] Exception starting SpeechRecognition:", e);
       isListeningRef.current = false;
     }
   };
@@ -989,7 +990,7 @@ const Agent = ({
     submittedThisTurnRef.current = false;
     audioChunksRef.current = [];
 
-    console.log("[Agent.tsx] Starting Whisper microphone recording...");
+    logger.info("[Agent.tsx] Starting Whisper microphone recording...");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
@@ -1048,7 +1049,7 @@ const Agent = ({
               lastSpeechTime = Date.now();
               if (!hasSpoken) {
                 hasSpoken = true;
-                console.log("[Agent.tsx] User speech activity detected (sustained).");
+                logger.info("[Agent.tsx] User speech activity detected (sustained).");
               }
             }
           } else {
@@ -1058,18 +1059,18 @@ const Agent = ({
           // If user spoke and now we have 2.2s of silence, transcribe and submit
           // (Increased from 1.5s to 2.2s so the interviewer doesn't cut off slow speakers or breathing pauses)
           if (hasSpoken && Date.now() - lastSpeechTime > 2200) {
-            console.log("[Agent.tsx] VAD: Silence detected. Initiating transcription...");
+            logger.info("[Agent.tsx] VAD: Silence detected. Initiating transcription...");
             stopWhisperRecordingAndTranscribe();
           }
         };
 
         vadIntervalRef.current = setInterval(checkAudio, 100);
       } else {
-        console.warn("[Agent.tsx] Web Audio API is not supported. Streaming media recorder only.");
+        logger.warn("[Agent.tsx] Web Audio API is not supported. Streaming media recorder only.");
       }
 
     } catch (err) {
-      console.error("[Agent.tsx] Failed to initialize microphone for Whisper:", err);
+      logger.error("[Agent.tsx] Failed to initialize microphone for Whisper:", err);
       isListeningRef.current = false;
     }
   };
@@ -1108,7 +1109,7 @@ const Agent = ({
 
     setTimeout(async () => {
       if (audioChunksRef.current.length === 0) {
-        console.warn("[Agent.tsx] No audio chunks captured.");
+        logger.warn("[Agent.tsx] No audio chunks captured.");
         isProcessingRef.current = false;
         resumeListeningAfterSpeech();
         return;
@@ -1118,7 +1119,7 @@ const Agent = ({
       
       // If the audio file is extremely small (empty headers/noise under 4KB), skip transcription to avoid 400 errors
       if (audioBlob.size < 4000) {
-        console.warn(`[Agent.tsx] Audio blob size too small (${audioBlob.size} bytes). Skipping transcription.`);
+        logger.warn(`[Agent.tsx] Audio blob size too small (${audioBlob.size} bytes). Skipping transcription.`);
         isProcessingRef.current = false;
         resumeListeningAfterSpeech();
         return;
@@ -1138,13 +1139,13 @@ const Agent = ({
 
         if (!res.ok) {
           const errBody = await res.json().catch(() => ({}));
-          console.error("[Agent.tsx] STT Error payload details:", errBody);
+          logger.error("[Agent.tsx] STT Error payload details:", errBody);
           throw new Error(`STT API responded with status ${res.status}: ${JSON.stringify(errBody)}`);
         }
 
         const data = await res.json();
         const text = data.text || "";
-        console.log(`[Agent.tsx] Whisper transcription success: "${text}"`);
+        logger.info(`[Agent.tsx] Whisper transcription success: "${text}"`);
         
         // Clean and check for common Whisper silence hallucinations
         const cleaned = text.trim().toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g, "");
@@ -1153,12 +1154,12 @@ const Agent = ({
         if (text.trim().length > 1 && !hallucinations.includes(cleaned)) {
           handleSpeechCompleted(text);
         } else {
-          console.log("[Agent.tsx] Whisper transcript empty or hallucination. Resetting listening.");
+          logger.info("[Agent.tsx] Whisper transcript empty or hallucination. Resetting listening.");
           isProcessingRef.current = false;
           resumeListeningAfterSpeech();
         }
       } catch (err: any) {
-        console.error("[Agent.tsx] Whisper transcription failed:", err);
+        logger.error("[Agent.tsx] Whisper transcription failed:", err);
         setLastMessage("Transcription failed. Reconnecting microphone...");
         isProcessingRef.current = false;
         setTimeout(() => {
@@ -1171,7 +1172,7 @@ const Agent = ({
 
   const handleSpeechCompleted = async (text: string) => {
     if (submittedTextRef.current === text) {
-      console.log("[Agent.tsx] Duplicate speech submission blocked.");
+      logger.info("[Agent.tsx] Duplicate speech submission blocked.");
       isProcessingRef.current = false;
       return;
     }
@@ -1193,10 +1194,10 @@ const Agent = ({
         turnStartRef.current = null;
       }
 
-      // Clean speech of Urdu filler words (ام, امم, etc.) to keep transcripts clean
+      // Clean speech of Urdu filler words (Ø§Ù…, Ø§Ù…Ù…, etc.) to keep transcripts clean
       if (languageRef.current === "ur-PK") {
         cleanedSpeechText = cleanedSpeechText
-          .replace(/\b(امم|ام|آں|اہ|اہہ|اہہہ)\b/g, "")
+          .replace(/\b(Ø§Ù…Ù…|Ø§Ù…|Ø¢Úº|Ø§Û|Ø§ÛÛ|Ø§ÛÛÛ)\b/g, "")
           .replace(/\s+/g, " ")
           .trim();
       }
@@ -1288,7 +1289,7 @@ const Agent = ({
           setStarChecklist(data);
         }
       })
-      .catch((err) => console.error("Error analyzing STAR:", err));
+      .catch((err) => logger.error("Error analyzing STAR:", err));
 
     try {
       let systemPrompt = "";
@@ -1493,14 +1494,14 @@ RULES:
         }
       }
     } catch (e: any) {
-      console.error("[Agent.tsx] LLM streaming failed with error:", e);
-      console.error("[Agent.tsx] Error message:", e.message);
-      console.error("[Agent.tsx] Error stack:", e.stack);
+      logger.error("[Agent.tsx] LLM streaming failed with error:", e);
+      logger.error("[Agent.tsx] Error message:", e.message);
+      logger.error("[Agent.tsx] Error stack:", e.stack);
       setLastMessage(`Error: ${e.message}`);
       isProcessingRef.current = false; // Reset processing flag to unfreeze UI
       
       if (isTimerEndingRef.current) {
-        console.warn("[Agent.tsx] LLM failed during time-up wrap up. Disconnecting immediately to prevent freeze.");
+        logger.warn("[Agent.tsx] LLM failed during time-up wrap up. Disconnecting immediately to prevent freeze.");
         handleDisconnect();
       } else {
         setTimeout(() => {
@@ -1701,7 +1702,7 @@ ${codeRef.current}
         queueSpeechChunk(accumulatedTextRef.current.trim());
       }
     } catch (e: any) {
-      console.error("[Agent.tsx] LLM streaming failed during auto-hint:", e);
+      logger.error("[Agent.tsx] LLM streaming failed during auto-hint:", e);
       setLastMessage("Error: " + e.message);
       isProcessingRef.current = false; // Reset processing flag to unfreeze UI
       setTimeout(() => {
@@ -1711,7 +1712,7 @@ ${codeRef.current}
   }
 
   async function transitionToInterview() {
-    console.log("[Agent.tsx] transitionToInterview triggered.");
+    logger.info("[Agent.tsx] transitionToInterview triggered.");
     
     // Clean up any active microphone/speech recognition session from the generate phase
     stopWhisperRecordingOnly();
@@ -1734,7 +1735,7 @@ ${codeRef.current}
         language: selectedLanguage,
         duration: selectedDuration,
       };
-      console.log("[Agent.tsx] POST payload to /api/interview/parse-and-create:", payload);
+      logger.info("[Agent.tsx] Sending parse-and-create request", { language: selectedLanguage, duration: selectedDuration });
 
       const res = await fetch("/api/interview/parse-and-create", {
         method: "POST",
@@ -1742,18 +1743,18 @@ ${codeRef.current}
         body: JSON.stringify(payload),
       });
 
-      console.log(`[Agent.tsx] Received response status: ${res.status}`);
+      logger.info(`[Agent.tsx] Received response status: ${res.status}`);
       if (!res.ok) {
         const errorText = await res.text();
-        console.error(`[Agent.tsx] API parse-and-create returned non-OK status. Body: ${errorText}`);
+        logger.error(`[Agent.tsx] API parse-and-create returned non-OK status. Body: ${errorText}`);
         throw new Error(`Server returned status ${res.status}: ${errorText}`);
       }
 
       const data = await res.json();
-      console.log("[Agent.tsx] Response payload parsed:", data);
+      logger.info("[Agent.tsx] Response payload parsed:", data);
 
       if (data.success && data.interviewId) {
-        console.log(`[Agent.tsx] Transition success. Active Interview ID: ${data.interviewId}`);
+        logger.info(`[Agent.tsx] Transition success. Active Interview ID: ${data.interviewId}`);
         setActiveQuestions(data.questions || []);
         setActiveCodingProblem(data.codingProblem || null);
         setActiveInterviewId(data.interviewId);
@@ -1793,12 +1794,12 @@ ${codeRef.current}
         isProcessingRef.current = false;
         startSpeechRecognition();
       } else {
-        console.error("[Agent.tsx] API success is false or missing interviewId:", data);
+        logger.error("[Agent.tsx] API success is false or missing interviewId:", data);
         throw new Error("Failed to parse and create interview");
       }
     } catch (err: any) {
-      console.error("[Agent.tsx] Exception caught during transitionToInterview:", err);
-      console.error("[Agent.tsx] Error stack trace:", err.stack);
+      logger.error("[Agent.tsx] Exception caught during transitionToInterview:", err);
+      logger.error("[Agent.tsx] Error stack trace:", err.stack);
       setLastMessage("Failed to start interview. Ending call.");
       setTimeout(() => {
         handleDisconnect();
@@ -1829,7 +1830,7 @@ ${codeRef.current}
         const hasSelection = lowercaseMsg.includes("technical") || lowercaseMsg.includes("sandbox") || lowercaseMsg.includes("coding");
         const hasStartPhrase = lowercaseMsg.includes("started") || lowercaseMsg.includes("begin") || lowercaseMsg.includes("starting") || lowercaseMsg.includes("start the") || lowercaseMsg.includes("let's get") || lowercaseMsg.includes("let's start");
         if (hasSelection && hasStartPhrase) {
-          console.warn("[Agent.tsx] LLM forgot [END_CALL] tag but confirmed transition. Triggering backup transition.");
+          logger.warn("[Agent.tsx] LLM forgot [END_CALL] tag but confirmed transition. Triggering backup transition.");
           isGoodbye = true;
         }
       }
@@ -1849,10 +1850,10 @@ ${codeRef.current}
             const isAudioPlaying = audioRef.current && !audioRef.current.paused && !audioRef.current.ended;
             const isStillSpeaking = isSpeakingActiveRef.current || (isAudioPlaying ? true : false);
             if (isStillSpeaking && attempts < 20) {
-              console.log("[Agent.tsx] Interviewer is still speaking. Delaying disconnect...");
+              logger.info("[Agent.tsx] Interviewer is still speaking. Delaying disconnect...");
               setTimeout(checkAndDisconnect, 250);
             } else {
-              console.log("[Agent.tsx] Interviewer finished speaking or max wait reached. Disconnecting now...");
+              logger.info("[Agent.tsx] Interviewer finished speaking or max wait reached. Disconnecting now...");
               setIsSpeaking(false);
               isSpeakingActiveRef.current = false;
               handleDisconnect();
@@ -1866,7 +1867,7 @@ ${codeRef.current}
         submittedThisTurnRef.current = false;
         isListeningRef.current = false;
         if (showSandbox && !hasSubmittedCurrentCodeRef.current) {
-          setLastMessage("Sandbox Active. Voice disabled — use sandbox buttons or submit when done.");
+          setLastMessage("Sandbox Active. Voice disabled â€” use sandbox buttons or submit when done.");
         } else {
           setLastMessage("Listening... Speak now");
           startSpeechRecognition();
@@ -1906,23 +1907,23 @@ ${codeRef.current}
     if (type === "generate") {
       const profileRole = userResumeData?.targetRole || "Software Engineer";
       if (selectedLanguage === "ur-PK") {
-        welcomeMsg = `ہیلو ${userName}! میں دیکھ سکتا ہوں کہ آپ کا ہدف کردار "${profileRole}" ہے۔ کیا آپ اسی کردار کے لیے مشق کرنا چاہیں گے، یا آج کسی دوسرے کردار کی تیاری کرنا چاہتے ہیں؟`;
+        welcomeMsg = `ÛÛŒÙ„Ùˆ ${userName}! Ù…ÛŒÚº Ø¯ÛŒÚ©Ú¾ Ø³Ú©ØªØ§ ÛÙˆÚº Ú©Û Ø¢Ù¾ Ú©Ø§ ÛØ¯Ù Ú©Ø±Ø¯Ø§Ø± "${profileRole}" ÛÛ’Û” Ú©ÛŒØ§ Ø¢Ù¾ Ø§Ø³ÛŒ Ú©Ø±Ø¯Ø§Ø± Ú©Û’ Ù„ÛŒÛ’ Ù…Ø´Ù‚ Ú©Ø±Ù†Ø§ Ú†Ø§ÛÛŒÚº Ú¯Û’ØŒ ÛŒØ§ Ø¢Ø¬ Ú©Ø³ÛŒ Ø¯ÙˆØ³Ø±Û’ Ú©Ø±Ø¯Ø§Ø± Ú©ÛŒ ØªÛŒØ§Ø±ÛŒ Ú©Ø±Ù†Ø§ Ú†Ø§ÛØªÛ’ ÛÛŒÚºØŸ`;
       } else if (selectedLanguage === "es-ES") {
-        welcomeMsg = `¡Hola ${userName}! Veo que tu rol objetivo es "${profileRole}". ¿Te gustaría practicar para este rol o prefieres prepararte para un rol diferente hoy?`;
+        welcomeMsg = `Â¡Hola ${userName}! Veo que tu rol objetivo es "${profileRole}". Â¿Te gustarÃ­a practicar para este rol o prefieres prepararte para un rol diferente hoy?`;
       } else if (selectedLanguage === "fr-FR") {
-        welcomeMsg = `Bonjour ${userName}! Je vois que votre rôle cible est "${profileRole}". Souhaitez-vous vous entraîner pour ce rôle, ou préférez-vous vous préparer pour un autre rôle aujourd'hui?`;
+        welcomeMsg = `Bonjour ${userName}! Je vois que votre rÃ´le cible est "${profileRole}". Souhaitez-vous vous entraÃ®ner pour ce rÃ´le, ou prÃ©fÃ©rez-vous vous prÃ©parer pour un autre rÃ´le aujourd'hui?`;
       } else if (selectedLanguage === "zh-CN") {
-        welcomeMsg = `你好 ${userName}！我看到你的目标职位是 "${profileRole}"。你想针对这个职位进行练习，还是今天想准备其他职位？`;
+        welcomeMsg = `ä½ å¥½ ${userName}ï¼æˆ‘çœ‹åˆ°ä½ çš„ç›®æ ‡èŒä½æ˜¯ "${profileRole}"ã€‚ä½ æƒ³é’ˆå¯¹è¿™ä¸ªèŒä½è¿›è¡Œç»ƒä¹ ï¼Œè¿˜æ˜¯ä»Šå¤©æƒ³å‡†å¤‡å…¶ä»–èŒä½ï¼Ÿ`;
       } else if (selectedLanguage === "ar-SA") {
-        welcomeMsg = `مرحباً ${userName}! أرى أن دورك المستهدف هو "${profileRole}". هل ترغب في التدرب على هذا الدور، أم ترغب في الاستعداد لدور مختلف اليوم؟`;
+        welcomeMsg = `Ù…Ø±Ø­Ø¨Ø§Ù‹ ${userName}! Ø£Ø±Ù‰ Ø£Ù† Ø¯ÙˆØ±Ùƒ Ø§Ù„Ù…Ø³ØªÙ‡Ø¯Ù Ù‡Ùˆ "${profileRole}". Ù‡Ù„ ØªØ±ØºØ¨ ÙÙŠ Ø§Ù„ØªØ¯Ø±Ø¨ Ø¹Ù„Ù‰ Ù‡Ø°Ø§ Ø§Ù„Ø¯ÙˆØ±ØŒ Ø£Ù… ØªØ±ØºØ¨ ÙÙŠ Ø§Ù„Ø§Ø³ØªØ¹Ø¯Ø§Ø¯ Ù„Ø¯ÙˆØ± Ù…Ø®ØªÙ„Ù Ø§Ù„ÙŠÙˆÙ…ØŸ`;
       } else if (selectedLanguage === "hi-IN") {
-        welcomeMsg = `नमस्ते ${userName}! मैं देख सकता हूँ कि आपकी लक्षित भूमिका "${profileRole}" है। क्या आप इस भूमिका के लिए अभ्यास करना चाहेंगे, या आज किसी अन्य भूमिका की तैयारी करना चाहेंगे?`;
+        welcomeMsg = `à¤¨à¤®à¤¸à¥à¤¤à¥‡ ${userName}! à¤®à¥ˆà¤‚ à¤¦à¥‡à¤– à¤¸à¤•à¤¤à¤¾ à¤¹à¥‚à¤ à¤•à¤¿ à¤†à¤ªà¤•à¥€ à¤²à¤•à¥à¤·à¤¿à¤¤ à¤­à¥‚à¤®à¤¿à¤•à¤¾ "${profileRole}" à¤¹à¥ˆà¥¤ à¤•à¥à¤¯à¤¾ à¤†à¤ª à¤‡à¤¸ à¤­à¥‚à¤®à¤¿à¤•à¤¾ à¤•à¥‡ à¤²à¤¿à¤ à¤…à¤­à¥à¤¯à¤¾à¤¸ à¤•à¤°à¤¨à¤¾ à¤šà¤¾à¤¹à¥‡à¤‚à¤—à¥‡, à¤¯à¤¾ à¤†à¤œ à¤•à¤¿à¤¸à¥€ à¤…à¤¨à¥à¤¯ à¤­à¥‚à¤®à¤¿à¤•à¤¾ à¤•à¥€ à¤¤à¥ˆà¤¯à¤¾à¤°à¥€ à¤•à¤°à¤¨à¤¾ à¤šà¤¾à¤¹à¥‡à¤‚à¤—à¥‡?`;
       } else if (selectedLanguage === "de-DE") {
-        welcomeMsg = `Hallo ${userName}! Ich sehe, dass deine Zielrolle als "${profileRole}" aufgeführt ist. Möchtest du für diese Rolle üben oder dich heute auf eine andere Rolle vorbereiten?`;
+        welcomeMsg = `Hallo ${userName}! Ich sehe, dass deine Zielrolle als "${profileRole}" aufgefÃ¼hrt ist. MÃ¶chtest du fÃ¼r diese Rolle Ã¼ben oder dich heute auf eine andere Rolle vorbereiten?`;
       } else if (selectedLanguage === "pt-BR") {
-        welcomeMsg = `Olá ${userName}! Vejo que seu cargo de interesse é "${profileRole}". Você gostaria de praticar para este cargo ou prefere se preparar para um cargo diferente hoje?`;
+        welcomeMsg = `OlÃ¡ ${userName}! Vejo que seu cargo de interesse Ã© "${profileRole}". VocÃª gostaria de praticar para este cargo ou prefere se preparar para um cargo diferente hoje?`;
       } else if (selectedLanguage === "ja-JP") {
-        welcomeMsg = `こんにちは ${userName}さん！目標の職種が「${profileRole}」に設定されているようですね。この職種の練習を始めますか？それとも今日は別の職種の準備をしますか？`;
+        welcomeMsg = `ã“ã‚“ã«ã¡ã¯ ${userName}ã•ã‚“ï¼ç›®æ¨™ã®è·ç¨®ãŒã€Œ${profileRole}ã€ã«è¨­å®šã•ã‚Œã¦ã„ã‚‹ã‚ˆã†ã§ã™ã­ã€‚ã“ã®è·ç¨®ã®ç·´ç¿’ã‚’å§‹ã‚ã¾ã™ã‹ï¼Ÿãã‚Œã¨ã‚‚ä»Šæ—¥ã¯åˆ¥ã®è·ç¨®ã®æº–å‚™ã‚’ã—ã¾ã™ã‹ï¼Ÿ`;
       } else {
         welcomeMsg = `Hello ${userName}! I see your target role is listed as "${profileRole}". Would you like to practice for this role, or would you like to prepare for a different role today?`;
       }
@@ -1991,55 +1992,55 @@ ${codeRef.current}
     // Quick inline localization translations dictionary
     const translations: Record<string, Record<string, string>> = {
       "ur-PK": {
-        "active": "مشق کا سیشن فعال ہے",
-        "session_id": "سیشن آئی ڈی",
-        "type": "قسم",
-        "language": "زبان",
-        "connection": "کنکشن",
-        "stable": "مستحکم",
-        "title": "مصنوعی ذہانت کا انٹرویو لینے والا",
-        "profile": "امیدوار کا پروفائل",
-        "pace": "بولنے کی رفتار",
-        "fillers": "فالتو الفاظ",
-        "detected": "پائے گئے",
-        "analyzer": "جواب کا تجزیہ کار",
-        "insights": "براہ راست بصیرت",
-        "situation": "صورتحال",
-        "task": "کام",
-        "action": "عمل",
-        "result": "نتیجہ",
-        "evaluation_insights": "تشخیص کی بصیرت",
-        "default_feedback": "تجزیہ شروع کرنے کے لیے سلوکی سوالات کے جواب دینا شروع کریں۔",
-        "start_session": "وائس سیشن شروع کریں",
-        "connecting": "رابطہ قائم کیا جا رہا ہے...",
-        "end_session": "مشق کا سیشن ختم کریں",
-        "interview_length": "انٹرویو کا دورانیہ",
-        "length_desc": "آپ اس سیشن کو کتنا طویل رکھنا چاہیں گے؟",
-        "brief": "مختصر",
-        "brief_desc": "~5 منٹ · فوری مشق کا دور",
-        "medium": "درمیانہ",
-        "medium_desc": "~10 منٹ · متوازن سیشن",
-        "lengthy": "طویل",
-        "lengthy_desc": "20+ منٹ · مکمل انٹرویو کا تجربہ",
-        "no_limit": "کوئی حد نہیں",
-        "workspace_sandbox": "کام کی جگہ کا سینڈ باکس",
-        "coding_sandbox": "کوڈنگ سینڈ باکس",
-        "ready": "تیار",
-        "need_hint": "کیا آپ کو کوئی اشارہ چاہیے؟",
-        "get_hint": "اشارہ حاصل کریں",
-        "req_hint": "سقراطی اشارہ کی درخواست کریں",
-        "calibration": "مشق کی ترتیب",
-        "show_settings": "ترتیبات دکھائیں",
-        "hide_settings": "ترتیبات چھپائیں",
-        "model": "انٹرویو کا ماڈل",
-        "voice": "آواز کا انجن"
+        "active": "Ù…Ø´Ù‚ Ú©Ø§ Ø³ÛŒØ´Ù† ÙØ¹Ø§Ù„ ÛÛ’",
+        "session_id": "Ø³ÛŒØ´Ù† Ø¢Ø¦ÛŒ ÚˆÛŒ",
+        "type": "Ù‚Ø³Ù…",
+        "language": "Ø²Ø¨Ø§Ù†",
+        "connection": "Ú©Ù†Ú©Ø´Ù†",
+        "stable": "Ù…Ø³ØªØ­Ú©Ù…",
+        "title": "Ù…ØµÙ†ÙˆØ¹ÛŒ Ø°ÛØ§Ù†Øª Ú©Ø§ Ø§Ù†Ù¹Ø±ÙˆÛŒÙˆ Ù„ÛŒÙ†Û’ ÙˆØ§Ù„Ø§",
+        "profile": "Ø§Ù…ÛŒØ¯ÙˆØ§Ø± Ú©Ø§ Ù¾Ø±ÙˆÙØ§Ø¦Ù„",
+        "pace": "Ø¨ÙˆÙ„Ù†Û’ Ú©ÛŒ Ø±ÙØªØ§Ø±",
+        "fillers": "ÙØ§Ù„ØªÙˆ Ø§Ù„ÙØ§Ø¸",
+        "detected": "Ù¾Ø§Ø¦Û’ Ú¯Ø¦Û’",
+        "analyzer": "Ø¬ÙˆØ§Ø¨ Ú©Ø§ ØªØ¬Ø²ÛŒÛ Ú©Ø§Ø±",
+        "insights": "Ø¨Ø±Ø§Û Ø±Ø§Ø³Øª Ø¨ØµÛŒØ±Øª",
+        "situation": "ØµÙˆØ±ØªØ­Ø§Ù„",
+        "task": "Ú©Ø§Ù…",
+        "action": "Ø¹Ù…Ù„",
+        "result": "Ù†ØªÛŒØ¬Û",
+        "evaluation_insights": "ØªØ´Ø®ÛŒØµ Ú©ÛŒ Ø¨ØµÛŒØ±Øª",
+        "default_feedback": "ØªØ¬Ø²ÛŒÛ Ø´Ø±ÙˆØ¹ Ú©Ø±Ù†Û’ Ú©Û’ Ù„ÛŒÛ’ Ø³Ù„ÙˆÚ©ÛŒ Ø³ÙˆØ§Ù„Ø§Øª Ú©Û’ Ø¬ÙˆØ§Ø¨ Ø¯ÛŒÙ†Ø§ Ø´Ø±ÙˆØ¹ Ú©Ø±ÛŒÚºÛ”",
+        "start_session": "ÙˆØ§Ø¦Ø³ Ø³ÛŒØ´Ù† Ø´Ø±ÙˆØ¹ Ú©Ø±ÛŒÚº",
+        "connecting": "Ø±Ø§Ø¨Ø·Û Ù‚Ø§Ø¦Ù… Ú©ÛŒØ§ Ø¬Ø§ Ø±ÛØ§ ÛÛ’...",
+        "end_session": "Ù…Ø´Ù‚ Ú©Ø§ Ø³ÛŒØ´Ù† Ø®ØªÙ… Ú©Ø±ÛŒÚº",
+        "interview_length": "Ø§Ù†Ù¹Ø±ÙˆÛŒÙˆ Ú©Ø§ Ø¯ÙˆØ±Ø§Ù†ÛŒÛ",
+        "length_desc": "Ø¢Ù¾ Ø§Ø³ Ø³ÛŒØ´Ù† Ú©Ùˆ Ú©ØªÙ†Ø§ Ø·ÙˆÛŒÙ„ Ø±Ú©Ú¾Ù†Ø§ Ú†Ø§ÛÛŒÚº Ú¯Û’ØŸ",
+        "brief": "Ù…Ø®ØªØµØ±",
+        "brief_desc": "~5 Ù…Ù†Ù¹ Â· ÙÙˆØ±ÛŒ Ù…Ø´Ù‚ Ú©Ø§ Ø¯ÙˆØ±",
+        "medium": "Ø¯Ø±Ù…ÛŒØ§Ù†Û",
+        "medium_desc": "~10 Ù…Ù†Ù¹ Â· Ù…ØªÙˆØ§Ø²Ù† Ø³ÛŒØ´Ù†",
+        "lengthy": "Ø·ÙˆÛŒÙ„",
+        "lengthy_desc": "20+ Ù…Ù†Ù¹ Â· Ù…Ú©Ù…Ù„ Ø§Ù†Ù¹Ø±ÙˆÛŒÙˆ Ú©Ø§ ØªØ¬Ø±Ø¨Û",
+        "no_limit": "Ú©ÙˆØ¦ÛŒ Ø­Ø¯ Ù†ÛÛŒÚº",
+        "workspace_sandbox": "Ú©Ø§Ù… Ú©ÛŒ Ø¬Ú¯Û Ú©Ø§ Ø³ÛŒÙ†Úˆ Ø¨Ø§Ú©Ø³",
+        "coding_sandbox": "Ú©ÙˆÚˆÙ†Ú¯ Ø³ÛŒÙ†Úˆ Ø¨Ø§Ú©Ø³",
+        "ready": "ØªÛŒØ§Ø±",
+        "need_hint": "Ú©ÛŒØ§ Ø¢Ù¾ Ú©Ùˆ Ú©ÙˆØ¦ÛŒ Ø§Ø´Ø§Ø±Û Ú†Ø§ÛÛŒÛ’ØŸ",
+        "get_hint": "Ø§Ø´Ø§Ø±Û Ø­Ø§ØµÙ„ Ú©Ø±ÛŒÚº",
+        "req_hint": "Ø³Ù‚Ø±Ø§Ø·ÛŒ Ø§Ø´Ø§Ø±Û Ú©ÛŒ Ø¯Ø±Ø®ÙˆØ§Ø³Øª Ú©Ø±ÛŒÚº",
+        "calibration": "Ù…Ø´Ù‚ Ú©ÛŒ ØªØ±ØªÛŒØ¨",
+        "show_settings": "ØªØ±ØªÛŒØ¨Ø§Øª Ø¯Ú©Ú¾Ø§Ø¦ÛŒÚº",
+        "hide_settings": "ØªØ±ØªÛŒØ¨Ø§Øª Ú†Ú¾Ù¾Ø§Ø¦ÛŒÚº",
+        "model": "Ø§Ù†Ù¹Ø±ÙˆÛŒÙˆ Ú©Ø§ Ù…Ø§ÚˆÙ„",
+        "voice": "Ø¢ÙˆØ§Ø² Ú©Ø§ Ø§Ù†Ø¬Ù†"
       },
       "es-ES": {
-        "active": "Sesión de práctica activa",
-        "session_id": "ID de sesión",
+        "active": "SesiÃ³n de prÃ¡ctica activa",
+        "session_id": "ID de sesiÃ³n",
         "type": "Tipo",
         "language": "Idioma",
-        "connection": "Conexión",
+        "connection": "ConexiÃ³n",
         "stable": "Estable",
         "title": "Entrevistador de voz de IA",
         "profile": "Perfil del candidato",
@@ -2047,34 +2048,34 @@ ${codeRef.current}
         "fillers": "Muletillas detectadas",
         "detected": "Detectado",
         "analyzer": "Analizador de respuestas",
-        "insights": "Información en vivo",
-        "situation": "Situación",
+        "insights": "InformaciÃ³n en vivo",
+        "situation": "SituaciÃ³n",
         "task": "Tarea",
-        "action": "Acción",
+        "action": "AcciÃ³n",
         "result": "Resultado",
-        "evaluation_insights": "Análisis de evaluación",
-        "default_feedback": "Comienza a responder las preguntas de comportamiento para iniciar el análisis.",
-        "start_session": "Iniciar sesión de voz",
+        "evaluation_insights": "AnÃ¡lisis de evaluaciÃ³n",
+        "default_feedback": "Comienza a responder las preguntas de comportamiento para iniciar el anÃ¡lisis.",
+        "start_session": "Iniciar sesiÃ³n de voz",
         "connecting": "Conectando...",
-        "end_session": "Finalizar sesión de práctica",
-        "interview_length": "Duración de la entrevista",
-        "length_desc": "¿Cuánto tiempo te gustaría que dure esta sesión?",
+        "end_session": "Finalizar sesiÃ³n de prÃ¡ctica",
+        "interview_length": "DuraciÃ³n de la entrevista",
+        "length_desc": "Â¿CuÃ¡nto tiempo te gustarÃ­a que dure esta sesiÃ³n?",
         "brief": "Breve",
-        "brief_desc": "~5 minutos · Ronda de práctica rápida",
+        "brief_desc": "~5 minutos Â· Ronda de prÃ¡ctica rÃ¡pida",
         "medium": "Medio",
-        "medium_desc": "~10 minutos · Sesión equilibrada",
+        "medium_desc": "~10 minutos Â· SesiÃ³n equilibrada",
         "lengthy": "Largo",
-        "lengthy_desc": "20+ minutos · Experiencia completa de entrevista",
-        "no_limit": "Sin límite",
+        "lengthy_desc": "20+ minutos Â· Experiencia completa de entrevista",
+        "no_limit": "Sin lÃ­mite",
         "workspace_sandbox": "Sandbox del espacio de trabajo",
-        "coding_sandbox": "Sandbox de código",
+        "coding_sandbox": "Sandbox de cÃ³digo",
         "ready": "Listo",
-        "need_hint": "¿Necesitas una pista?",
+        "need_hint": "Â¿Necesitas una pista?",
         "get_hint": "Obtener pista",
-        "req_hint": "Solicitar pista socrática",
-        "calibration": "Calibración de práctica",
-        "show_settings": "Mostrar configuración",
-        "hide_settings": "Ocultar configuración",
+        "req_hint": "Solicitar pista socrÃ¡tica",
+        "calibration": "CalibraciÃ³n de prÃ¡ctica",
+        "show_settings": "Mostrar configuraciÃ³n",
+        "hide_settings": "Ocultar configuraciÃ³n",
         "model": "Modelo de entrevista",
         "voice": "Motor de voz"
       },
@@ -2088,38 +2089,38 @@ ${codeRef.current}
         "title": "Interviewer vocal IA",
         "profile": "Profil du candidat",
         "pace": "Rythme de parole",
-        "fillers": "Tics de langage détectés",
-        "detected": "Détecté",
-        "analyzer": "Analyseur de réponse",
-        "insights": "Aperçu en direct",
+        "fillers": "Tics de langage dÃ©tectÃ©s",
+        "detected": "DÃ©tectÃ©",
+        "analyzer": "Analyseur de rÃ©ponse",
+        "insights": "AperÃ§u en direct",
         "situation": "Situation",
-        "task": "Tâche",
+        "task": "TÃ¢che",
         "action": "Action",
-        "result": "Résultat",
-        "evaluation_insights": "Analyses d'évaluation",
-        "default_feedback": "Commencez à répondre aux questions comportementales pour lancer l'analyse.",
-        "start_session": "Démarrer la session vocale",
+        "result": "RÃ©sultat",
+        "evaluation_insights": "Analyses d'Ã©valuation",
+        "default_feedback": "Commencez Ã  rÃ©pondre aux questions comportementales pour lancer l'analyse.",
+        "start_session": "DÃ©marrer la session vocale",
         "connecting": "Connexion...",
         "end_session": "Terminer la session",
-        "interview_length": "Durée de l'entretien",
+        "interview_length": "DurÃ©e de l'entretien",
         "length_desc": "Combien de temps souhaitez-vous que cette session dure ?",
         "brief": "Court",
-        "brief_desc": "~5 minutes · Entraînement rapide",
+        "brief_desc": "~5 minutes Â· EntraÃ®nement rapide",
         "medium": "Moyen",
-        "medium_desc": "~10 minutes · Session équilibrée",
+        "medium_desc": "~10 minutes Â· Session Ã©quilibrÃ©e",
         "lengthy": "Long",
-        "lengthy_desc": "20+ minutes · Entretien complet",
+        "lengthy_desc": "20+ minutes Â· Entretien complet",
         "no_limit": "Pas de limite",
-        "workspace_sandbox": "Bac à sable de rédaction",
-        "coding_sandbox": "Bac à sable de codage",
-        "ready": "Prêt",
+        "workspace_sandbox": "Bac Ã  sable de rÃ©daction",
+        "coding_sandbox": "Bac Ã  sable de codage",
+        "ready": "PrÃªt",
         "need_hint": "Besoin d'un indice ?",
         "get_hint": "Obtenir un indice",
         "req_hint": "Demander un indice socratique",
         "calibration": "Configuration",
-        "show_settings": "Afficher les paramètres",
-        "hide_settings": "Masquer les paramètres",
-        "model": "Modèle d'entretien",
+        "show_settings": "Afficher les paramÃ¨tres",
+        "hide_settings": "Masquer les paramÃ¨tres",
+        "model": "ModÃ¨le d'entretien",
         "voice": "Moteur vocal"
       }
     };
@@ -2156,11 +2157,11 @@ ${codeRef.current}
         "interview_length": "Interview Length",
         "length_desc": "How long would you like this session to be?",
         "brief": "Brief",
-        "brief_desc": "~5 minutes · Quick practice round",
+        "brief_desc": "~5 minutes Â· Quick practice round",
         "medium": "Medium",
-        "medium_desc": "~10 minutes · Balanced session",
+        "medium_desc": "~10 minutes Â· Balanced session",
         "lengthy": "Lengthy",
-        "lengthy_desc": "20+ minutes · Full interview experience",
+        "lengthy_desc": "20+ minutes Â· Full interview experience",
         "no_limit": "No limit",
         "workspace_sandbox": "Workspace Sandbox",
         "coding_sandbox": "Coding Sandbox",
@@ -2209,7 +2210,7 @@ ${codeRef.current}
                   onClick={() => setShowDurationModal(false)}
                   className="absolute top-4 right-4 text-zinc-600 hover:text-zinc-300 transition-colors text-xs font-bold"
                 >
-                  ✕
+                  âœ•
                 </button>
                 <h2 className="text-sm font-bold text-white uppercase tracking-widest mb-1">{t("interview_length")}</h2>
                 <p className="text-[11px] text-zinc-500 mb-6">{t("length_desc")}</p>
@@ -2277,7 +2278,7 @@ ${codeRef.current}
                  <InterviewTimer
                    initialSeconds={timerSecondsLeft}
                    onTimeUp={() => {
-                     console.log("[Agent.tsx] Time is up! Finishing session...");
+                     logger.info("[Agent.tsx] Time is up! Finishing session...");
                      isTimerEndingRef.current = true;
                      if (typeRef.current === "interview") {
                        handleSpeechCompleted("[SYSTEM: Time is up. Conclude the interview warmly, thank the candidate, and ALWAYS append '[END_CALL]' at the very end.]");
@@ -2285,7 +2286,7 @@ ${codeRef.current}
                        // Client-side safety timeout: Force disconnect after 8 seconds if LLM yaps, gets rate limited, or fails to hang up
                        setTimeout(() => {
                          if (isCallActiveRef.current) {
-                           console.warn("[Agent.tsx] Time-up safety timeout triggered. Forcing disconnect.");
+                           logger.warn("[Agent.tsx] Time-up safety timeout triggered. Forcing disconnect.");
                            handleDisconnect();
                          }
                        }, 8000);
@@ -2358,7 +2359,7 @@ ${codeRef.current}
               </div>
             </div>
 
-            {/* Interview Language — always visible, must be chosen before starting */}
+            {/* Interview Language â€” always visible, must be chosen before starting */}
             {(!showSettings || settingsTab === "calibration") && (
               <div className="flex flex-col gap-2">
                 <label className="text-[10px] text-zinc-500 font-semibold uppercase tracking-wider flex items-center gap-1.5">
@@ -2411,7 +2412,7 @@ ${codeRef.current}
                           </option>
                         </select>
                         <span className="text-[9px] text-emerald-500/80 font-medium leading-tight mt-1">
-                          ⚡ Ultra-fast Groq API engine. Instant sub-second response times.
+                          âš¡ Ultra-fast Groq API engine. Instant sub-second response times.
                         </span>
                       </div>
 
@@ -2491,7 +2492,7 @@ ${codeRef.current}
                 whileHover={{ y: -1 }}
                 onClick={() => {
                   if (callStatus === CallStatus.ACTIVE && isSpeaking) {
-                    console.log("[Agent.tsx] Click-to-interrupt: User tapped interviewer orb. Stopping playback.");
+                    logger.info("[Agent.tsx] Click-to-interrupt: User tapped interviewer orb. Stopping playback.");
                     stopTTSPlayback();
                     setIsSpeaking(false);
                     resumeListeningAfterSpeech();
