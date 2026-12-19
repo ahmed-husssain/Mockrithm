@@ -43,7 +43,7 @@
     "date-fns": "^4.4.0",
     "dayjs": "^1.11.13",
     "firebase": "^11.10.0",
-    "firebase-admin": "^13.4.0",
+    "firebase-admin": "^14.7.0",
     "framer-motion": "^12.40.0",
     "fumadocs-core": "^16.10.5",
     "fumadocs-mdx": "^15.0.12",
