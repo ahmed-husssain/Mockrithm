@@ -39,10 +39,9 @@ export const interviewCreateSchema = z.object({
 });
 
 export const paymentInitSchema = z.object({
-  plan: z.enum(["freemium", "premium", "pro"]).optional(),
-  tier: z.enum(["freemium", "premium", "pro"]).optional(),
-  billingInterval: z.enum(["monthly", "annual", "lifetime"]).optional().default("monthly"),
-  amount: z.number().positive().max(100_000).optional(),
+  plan: z.enum(["premium", "pro"]).optional(),
+  tier: z.enum(["premium", "pro"]).optional(),
+  billingInterval: z.enum(["monthly", "annual", "lifetime"]).default("monthly"),
 });
 
 export const paymentSettingsSchema = z.object({

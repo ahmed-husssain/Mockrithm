@@ -184,7 +184,13 @@ export async function getUserProfile(uid: string) {
 export async function updateUserTier(userId: string, tier: "freemium" | "premium" | "pro") {
   try {
     await assertOwnership(userId);
-    await db.collection("users").doc(userId).set({ tier }, { merge: true });
+    if (tier !== "freemium") {
+      return {
+        success: false,
+        message: "Paid tiers can only be activated after verified payment.",
+      };
+    }
+    await db.collection("users").doc(userId).set({ tier: "freemium" }, { merge: true });
     return { success: true };
   } catch (error: any) {
     console.error("Error updating user tier:", error);

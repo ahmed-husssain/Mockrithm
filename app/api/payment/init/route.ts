@@ -21,15 +21,15 @@ export async function POST(request: Request) {
     const plan = body.plan || body.tier || "premium";
     const billingInterval = body.billingInterval || "monthly";
 
-    // Set unit amount in cents ($15.00 or $30.00 default, or custom amount like 1 for $1.00 test)
-    let amountCents = 1500;
-    if (typeof body.amount === "number" && body.amount > 0) {
-      amountCents = Math.round(body.amount * 100);
-    } else if (plan === "pro") {
-      amountCents = billingInterval === "annual" ? 28800 : 3000;
-    } else {
-      amountCents = billingInterval === "annual" ? 14400 : 1500;
-    }
+    // Compute unit amount strictly on the server (never trust client-supplied amount)
+    const amountCents =
+      plan === "pro"
+        ? billingInterval === "annual"
+          ? 28800
+          : 3000
+        : billingInterval === "annual"
+        ? 14400
+        : 1500;
 
     // Check active Payment Gateway Provider setting from Firestore or environment
     let activeProvider = process.env.PAYMENT_PROVIDER || "paddle";
