@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/actions/auth.action";
 import { fetchGroq } from "@/lib/apiKeyManager";
 import { checkRateLimit } from "@/lib/redis";
 import { logger } from "@/lib/logger";
+import { validateRequest, meowChatSchema } from "@/lib/validation/schemas";
 
 const RATE_LIMIT_MAX = 30;
 const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -18,7 +19,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = await request.json();
+    const validated = await validateRequest(request, meowChatSchema);
+    if (!validated.success) return validated.response;
+    const body = validated.data;
     let model = body.model || process.env.GROQ_LLM_MODEL || "openai/gpt-oss-120b";
     const userTier = (user as any).tier || "freemium";
 

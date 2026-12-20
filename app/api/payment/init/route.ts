@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/actions/auth.action";
 import { db } from "@/firebase/admin";
 import Stripe from "stripe";
+import { validateRequest, paymentInitSchema } from "@/lib/validation/schemas";
 
 // Cache created price IDs in memory to avoid repeated API creation calls
 const priceCache: Record<string, string> = {};
@@ -13,8 +14,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Parse the request body for plan/tier and billing interval
-    const body = await request.json().catch(() => ({}));
+    // Parse and validate the request body for plan/tier and billing interval
+    const validated = await validateRequest(request, paymentInitSchema);
+    if (!validated.success) return validated.response;
+    const body = validated.data;
     const plan = body.plan || body.tier || "premium";
     const billingInterval = body.billingInterval || "monthly";
 

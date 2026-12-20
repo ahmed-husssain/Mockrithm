@@ -6,6 +6,7 @@ import { db } from "@/firebase/admin";
 import { getAuth } from "firebase-admin/auth";
 import { getRandomInterviewCover } from "@/lib/utils";
 import { getCurrentUser } from "@/lib/actions/auth.action";
+import { validateRequest, interviewCreateSchema } from "@/lib/validation/schemas";
 
 const codingProblemSchema = z.object({
   title: z.string(),
@@ -16,6 +17,8 @@ const codingProblemSchema = z.object({
 
 export async function POST(request: Request) {
   try {
+    const validated = await validateRequest(request, interviewCreateSchema);
+    if (!validated.success) return validated.response;
     const {
       type,
       role,
@@ -25,14 +28,7 @@ export async function POST(request: Request) {
       userid,
       resumeText,
       jobDescription,
-    } = await request.json();
-
-    if (!role || !level || !type || !techstack || !userid) {
-      return NextResponse.json(
-        { error: "Required fields are missing." },
-        { status: 400 }
-      );
-    }
+    } = validated.data;
 
     // 1. Verify Firebase ID token from Authorization header (defense-in-depth)
     const authHeader = request.headers.get("authorization") || "";

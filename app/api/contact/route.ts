@@ -1,35 +1,12 @@
 import { NextResponse } from "next/server";
 import { logger } from "@/lib/logger";
+import { validateRequest, contactSchema } from "@/lib/validation/schemas";
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const { name, email, message } = body || {};
-
-    // Validate presence
-    if (!name || !email || !message) {
-      return NextResponse.json(
-        { error: "Name, email, and message are required fields." },
-        { status: 400 }
-      );
-    }
-
-    // Basic email format check
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      return NextResponse.json(
-        { error: "Please provide a valid email address." },
-        { status: 400 }
-      );
-    }
-
-    // Message length sanity check
-    if (message.trim().length < 5) {
-      return NextResponse.json(
-        { error: "Message must be at least 5 characters long." },
-        { status: 400 }
-      );
-    }
+    const validated = await validateRequest(req, contactSchema);
+    if (!validated.success) return validated.response;
+    const { name, email, message } = validated.data;
 
     logger.info("[Contact Submission] Received contact form submission");
 

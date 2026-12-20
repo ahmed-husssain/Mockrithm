@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/firebase/admin";
 import { adminGuard, toAdminAuthResponse } from "@/lib/auth/adminGuard";
+import { validateRequest, paymentSettingsSchema } from "@/lib/validation/schemas";
 
 export async function GET(request: Request) {
   try {
@@ -22,8 +23,9 @@ export async function POST(request: Request) {
   try {
     const admin = await adminGuard(request);
 
-    const body = await request.json().catch(() => ({}));
-    const provider = body.provider === "stripe" ? "stripe" : "paddle";
+    const validated = await validateRequest(request, paymentSettingsSchema);
+    if (!validated.success) return validated.response;
+    const { provider } = validated.data;
 
     await db.collection("system_settings").doc("payment").set(
       {
