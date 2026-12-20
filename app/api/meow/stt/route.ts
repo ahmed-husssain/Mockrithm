@@ -43,6 +43,20 @@ export async function POST(request: Request) {
     const model = validated.data.model || "whisper-large-v3-turbo";
     const language = validated.data.language || "en";
 
+    const userTier = String((user as any).tier || "freemium").toLowerCase();
+    if (userTier === "freemium") {
+      return NextResponse.json(
+        { error: "Whisper STT requires a Premium or Pro plan." },
+        { status: 403 }
+      );
+    }
+    if (model === "whisper-large-v3" && userTier !== "pro") {
+      return NextResponse.json(
+        { error: "Whisper Large V3 requires a Pro plan." },
+        { status: 403 }
+      );
+    }
+
     if (!file) {
       return NextResponse.json({ error: "Audio file is required" }, { status: 400 });
     }

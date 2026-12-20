@@ -77,7 +77,15 @@ export async function POST(request: Request) {
     }
 
     // Groq TTS path (English and Arabic)
-    const voiceName = voice || "troy";
+    const voiceName = voice || "autumn";
+    const userTier = String((user as any).tier || "freemium").toLowerCase();
+    const freeVoices = new Set(["autumn", "noura"]);
+    if (userTier === "freemium" && !freeVoices.has(voiceName.toLowerCase())) {
+      return NextResponse.json(
+        { error: "This voice requires a Premium or Pro plan." },
+        { status: 403 }
+      );
+    }
     const arabicVoices = ["abdullah", "aisha", "fahad", "sultan", "lulwa", "noura"];
     const model = arabicVoices.includes(voiceName.toLowerCase())
       ? "canopylabs/orpheus-arabic-saudi"
