@@ -17,12 +17,28 @@ export default function EmbeddedPlanSelector({ userId, onSelected }: EmbeddedPla
   const selectTier = async (tier: "freemium" | "premium" | "pro") => {
     setLoadingTier(tier);
     try {
-      const res = await updateUserTier(userId, tier);
-      if (res.success) {
-        toast.success(`${tier.toUpperCase()} plan selected successfully!`);
-        onSelected(tier);
+      if (tier === "freemium") {
+        const res = await updateUserTier(userId, "freemium");
+        if (res.success) {
+          toast.success("FREEMIUM plan selected successfully!");
+          onSelected("freemium");
+        } else {
+          toast.error("Failed to select plan. Please try again.");
+        }
+        return;
+      }
+
+      // Paid plans must go through verified payment checkout
+      const res = await fetch("/api/payment/init", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan: tier, billingInterval: "monthly" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && (data.checkoutUrl || data.url)) {
+        window.location.href = data.checkoutUrl || data.url;
       } else {
-        toast.error("Failed to select plan. Please try again.");
+        window.location.href = `/user/pricing?plan=${tier}`;
       }
     } catch (e) {
       console.error(e);

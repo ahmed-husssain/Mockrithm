@@ -24,7 +24,7 @@ vi.mock("@/firebase/admin", () => ({
   },
 }));
 
-import { getCurrentUser } from "@/lib/actions/auth.action";
+import { getCurrentUser, updateUserTier } from "@/lib/actions/auth.action";
 import { assertOwnership } from "@/lib/actions/getAuthenticatedUserId";
 
 describe("auth.action & assertOwnership", () => {
@@ -75,5 +75,12 @@ describe("auth.action & assertOwnership", () => {
       role: "User",
       createdAt: "2026-01-01T00:00:00.000Z",
     });
+  });
+
+  it("updateUserTier rejects paid tiers (premium/pro) without payment", async () => {
+    mockClerkAuth.mockResolvedValue({ userId: "user_123" });
+    const res = await updateUserTier("user_123", "pro");
+    expect(res.success).toBe(false);
+    expect(mockUserDocSet).not.toHaveBeenCalled();
   });
 });
