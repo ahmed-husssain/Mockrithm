@@ -36,12 +36,15 @@ export async function POST(request: Request) {
       model = legacyModelMap[model];
     }
 
-    // Enforce model tier limits
-    const isGenerateMode = (body.messages || []).some((m: any) => m.role === "system" && m.content.includes("configure their mock"));
-    if (userTier === "freemium" && !isGenerateMode) {
+    // Strictly enforce model tier limits (never trust client-supplied system prompt text)
+    const normalizedTier = String(userTier).toLowerCase();
+    const allowedModels =
+      normalizedTier === "pro" || normalizedTier === "premium"
+        ? new Set(["openai/gpt-oss-20b", "openai/gpt-oss-120b"])
+        : new Set(["openai/gpt-oss-20b"]);
+
+    if (!allowedModels.has(model)) {
       model = "openai/gpt-oss-20b";
-    } else {
-      model = model || "openai/gpt-oss-120b";
     }
 
     logger.info(`[DEBUG] Routing chat completion request to Groq API (${model})...`);
