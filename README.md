@@ -1,8 +1,19 @@
-# Mockrithm
+<div align="center">
 
-Mockrithm is a proprietary, enterprise-grade AI mock interview, ATS resume builder, and interactive career-readiness platform. It combines low-latency voice interviews, a live Monaco coding sandbox, AI resume parsing and scoring, and an integrated developer/user documentation portal.
+# Mockrithm — AI Mock Interview Simulator, Voice Telemetry & ATS Resume Builder
 
-🌐 **Website**: [https://mockrithm.me](https://mockrithm.me) · 📖 **Docs**: [https://docs.mockrithm.me](https://docs.mockrithm.me)
+[![Website](https://img.shields.io/badge/Website-mockrithm.me-06b6d4?style=for-the-badge&logo=vercel&logoColor=white)](https://mockrithm.me)
+[![Docs](https://img.shields.io/badge/Docs-docs.mockrithm.me-6366f1?style=for-the-badge&logo=gitbook&logoColor=white)](https://docs.mockrithm.me)
+[![Next.js](https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
+[![React](https://img.shields.io/badge/React-19-20232a?style=for-the-badge&logo=react&logoColor=61dafb)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-0f172a?style=for-the-badge&logo=tailwind-css&logoColor=38bdf8)](https://tailwindcss.com/)
+
+**Enterprise-grade AI interview coaching, real-time speech & STAR telemetry, live Monaco coding sandboxes, and an AI-powered ATS resume checker & builder.**
+
+🌐 **[Live Platform](https://mockrithm.me)** · 📖 **[Documentation](https://docs.mockrithm.me)** · 🎮 **[Practice Games](https://games.mockrithm.me)** · 📄 **[Resume Workspace](https://resume.mockrithm.me)**
+
+</div>
 
 ---
 
@@ -18,28 +29,37 @@ Mockrithm is a proprietary, enterprise-grade AI mock interview, ATS resume build
 
 ---
 
-## ✨ Core Capabilities
+## ✨ Key Features & Capabilities
 
-- **AI Voice & Technical Interviews (`/interview`, `/user/take-interview`)**: Conversational mock interviews with speech-to-text, Edge Neural TTS (`msedge-tts`), STAR response analysis (`/api/interview/analyze-star`), WPM/filler-word telemetry, and Monaco Editor coding sandboxes (`@monaco-editor/react`).
-- **AI Resume Parser & ATS Workspace (`/user/dashboard/resume/*`)**: PDF upload & text extraction (`pdf-parse` with `DOMMatrix` Node polyfill), structured JSON parsing via Google Gemini (`@ai-sdk/google`), ATS scoring (`/api/resume/score`), AI autofix & summary enhancement (`/api/resume/autofix`, `/api/resume/improve-summary`), template builder, and PDF export (`/api/resume/export`, `puppeteer` / `jspdf`).
-- **Meow AI Assistant (`/api/meow/*`)**: Integrated conversational assistant with chat, STT, TTS, rate limits, and status endpoints.
-- **Interactive Learning Games (`/games`)**: Gamified technical practice modules hosted under the `games.mockrithm.me` subdomain.
-- **Admin Console (`/admin`)**: User management, interview & feedback moderation, API key management (`/api/admin/keys`), payment settings, and dynamic maintenance mode (`/api/maintenance`).
-- **In-App Documentation (`/documentation`)**: Built-in Fumadocs (`fumadocs-core`, `fumadocs-mdx`, `fumadocs-ui`) documentation powered by MDX files in `content/docs/`.
+### 🎙️ AI Voice Mock Interviews & Speech Telemetry
+- **Conversational Mock Interviews (`/interview`, `/user/take-interview`)**: Real-time voice interview sessions powered by speech-to-text (`/api/meow/stt`) and Microsoft Edge Neural TTS (`msedge-tts`).
+- **STAR Framework Grading & Speech Analytics (`/api/interview/analyze-star`)**: Automated evaluation of Situation, Task, Action, and Result structure alongside words-per-minute (WPM) pacing and filler-word detection.
+- **Live Technical Coding Sandbox**: Integrated **Monaco Editor** (`@monaco-editor/react`) for hands-on technical coding rounds inside the interview room.
+
+### 📄 AI Resume Parser, ATS Checker & Builder
+- **PDF Resume Extraction (`/api/resume/upload`)**: Server-side PDF parsing with `pdf-parse` and a Node `DOMMatrix` polyfill, mapped into a strict Zod schema via Google Gemini (`@ai-sdk/google`).
+- **ATS Compatibility Scoring (`/api/resume/score`)**: Evaluates resume JSON against target job descriptions to surface missing keywords, strengths, and actionable fixes.
+- **AI Autofix & PDF Export (`/api/resume/autofix`, `/api/resume/improve-summary`, `/api/resume/export`)**: One-click AI summary/keyword optimization, multi-template builder, and clean PDF export (`puppeteer` / `jspdf`).
+
+### 🤖 Meow AI Assistant, Practice Games & Admin Suite
+- **Meow AI Assistant (`/api/meow/*`)**: Integrated chat, STT, TTS, rate-limit tracking, and status endpoints.
+- **Interactive Learning Games (`/games`)**: Gamified technical preparation modules served on `games.mockrithm.me`.
+- **Admin Console (`/admin`)**: User management, interview & feedback moderation, multi-key API management (`/api/admin/keys`), Stripe payment configuration, and dynamic maintenance mode (`/api/maintenance`).
+- **Built-in Fumadocs Portal (`/documentation`)**: Developer and user documentation powered by `fumadocs-core`, `fumadocs-mdx`, and `fumadocs-ui` from `content/docs/`.
 
 ---
 
 ## 🛠️ Tech Stack
 
-- **Framework**: Next.js 16 (App Router, Turbopack) + React 19 + TypeScript
-- **Styling & UI**: Tailwind CSS v4, Radix UI primitives, Lucide icons, Recharts
-- **Animations & 3D**: Framer Motion, GSAP, Lenis, Three.js, OGL
-- **Authentication & Routing**: Clerk (`@clerk/nextjs`) + `proxy.ts` (maintenance mode, protected routes, subdomain & resume URL handling) + `vercel.json` subdomain rewrites
-- **Database & Cache**: Firebase Admin SDK / Firestore (`firebase`, `firebase-admin`), Vercel KV (`@vercel/kv`)
-- **AI & Voice**: Vercel AI SDK (`ai`), Google Gemini (`@ai-sdk/google`), Groq (`@ai-sdk/groq`) with multi-key load balancing (`lib/apiKeyManager.ts`), Microsoft Edge Neural TTS (`msedge-tts`)
-- **Payments & Email**: Stripe (`stripe`, `@stripe/stripe-js`), Resend, Nodemailer
-- **Documentation**: Fumadocs (`fumadocs-core`, `fumadocs-mdx`, `fumadocs-ui`)
-- **Testing**: Vitest (`vitest`, `@testing-library/react`, `jsdom`, `msw`)
+| Layer | Technologies |
+| :--- | :--- |
+| **Framework & UI** | Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS v4, Radix UI, Recharts |
+| **Animations & 3D** | Framer Motion, GSAP, Lenis, Three.js, OGL |
+| **Auth & Routing** | Clerk (`@clerk/nextjs`), `proxy.ts` (maintenance mode, protected routes, resume redirects), `vercel.json` host rewrites |
+| **Database & Cache** | Firebase Admin SDK / Firestore (`firebase`, `firebase-admin`), Vercel KV (`@vercel/kv`) |
+| **AI & Voice** | Vercel AI SDK (`ai`), Google Gemini (`@ai-sdk/google`), Groq (`@ai-sdk/groq`) with multi-key failover (`lib/apiKeyManager.ts`), `msedge-tts` |
+| **Payments & Email** | Stripe (`stripe`, `@stripe/stripe-js`), Resend, Nodemailer |
+| **Docs & Testing** | Fumadocs (`fumadocs-mdx`, `fumadocs-ui`), Vitest (`vitest`, `@testing-library/react`, `jsdom`, `msw`) |
 
 ---
 
@@ -49,11 +69,11 @@ Mockrithm is a proprietary, enterprise-grade AI mock interview, ATS resume build
 ├── app/
 │   ├── (auth)/              # Sign-in, sign-up, password reset, verification
 │   ├── (root)/              # Interview room & feedback pages
-│   ├── admin/               # Admin dashboard (users, interviews, feedbacks)
+│   ├── admin/               # Admin dashboard (users, interviews, feedbacks, keys, revenue)
 │   ├── api/                 # API routes (admin, clerk, interview, meow, payment, resume, vapi)
 │   ├── documentation/       # Fumadocs documentation routes (/documentation)
 │   ├── user/                # Candidate dashboard, onboarding, profile, resume workspace
-│   └── ...                  # Marketing, blog, pricing, legal, maintenance pages
+│   └── ...                  # Marketing, blog, games, pricing, legal, maintenance pages
 ├── components/              # Shared UI, interview, resume builder, landing, and game components
 ├── content/docs/            # MDX documentation source (dev/ and user/)
 ├── firebase/                # Firebase client & admin initialization
@@ -78,7 +98,7 @@ Mockrithm is a proprietary, enterprise-grade AI mock interview, ATS resume build
 npm install
 
 # 2. Configure environment variables in .env.local
-# (Clerk, Firebase Admin, Gemini/Groq API keys, Stripe, Resend, etc.)
+# (Clerk, Firebase Admin, Gemini/Groq API keys, Stripe, Vercel KV, Resend, etc.)
 
 # 3. Start the Next.js development server (Turbopack)
 npm run dev

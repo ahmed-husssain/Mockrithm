@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/firebase/admin";
 import crypto from "crypto";
+import { logger } from "@/lib/logger";
 
 export async function POST(request: Request) {
   const webhookSecret = process.env.PADDLE_WEBHOOK_SECRET_KEY;
@@ -10,12 +11,12 @@ export async function POST(request: Request) {
     const signatureHeader = request.headers.get("paddle-signature") || "";
 
     if (!webhookSecret) {
-      console.error("[Paddle Webhook] PADDLE_WEBHOOK_SECRET_KEY is not configured");
+      logger.error("[Paddle Webhook] PADDLE_WEBHOOK_SECRET_KEY is not configured");
       return NextResponse.json({ error: "Webhook secret not configured" }, { status: 500 });
     }
 
     if (!signatureHeader) {
-      console.error("[Paddle Webhook] Missing paddle-signature header");
+      logger.error("[Paddle Webhook] Missing paddle-signature header");
       return NextResponse.json({ error: "Missing signature" }, { status: 401 });
     }
 
@@ -29,13 +30,13 @@ export async function POST(request: Request) {
     const h1 = parts["h1"];
 
     if (!ts || !h1) {
-      console.error("[Paddle Webhook] Malformed paddle-signature header");
+      logger.error("[Paddle Webhook] Malformed paddle-signature header");
       return NextResponse.json({ error: "Invalid signature format" }, { status: 401 });
     }
 
     const tsNum = Number(ts);
     if (Number.isNaN(tsNum) || Math.abs(Math.floor(Date.now() / 1000) - tsNum) > 300) {
-      console.error("[Paddle Webhook] Signature timestamp expired or invalid");
+      logger.error("[Paddle Webhook] Signature timestamp expired or invalid");
       return NextResponse.json({ error: "Expired signature" }, { status: 401 });
     }
 
@@ -46,7 +47,7 @@ export async function POST(request: Request) {
     const expectedBuf = Buffer.from(expectedH1, "utf8");
     const actualBuf = Buffer.from(h1, "utf8");
     if (expectedBuf.length !== actualBuf.length || !crypto.timingSafeEqual(expectedBuf, actualBuf)) {
-      console.error("[Paddle Webhook] Signature verification failed");
+      logger.error("[Paddle Webhook] Signature verification failed");
       return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
     }
 
@@ -76,7 +77,7 @@ export async function POST(request: Request) {
     const eventType = payload.event_type || payload.type || "";
     const data = payload.data || {};
 
-    console.log(`[Paddle Webhook] Received event: ${eventType}`);
+    logger.info(`[Paddle Webhook] Received event: ${eventType}`);
 
     // Handle completed transactions or subscriptions
     if (
@@ -96,7 +97,7 @@ export async function POST(request: Request) {
       const plan = customData.plan || "premium";
       const billingInterval = customData.billingInterval || "monthly";
 
-      console.log(`[Paddle Webhook] Provisioning ${plan} for user: ${userId}, Transaction ID: ${data.id}`);
+      logger.info(`[Paddle Webhook] Provisioning ${plan} for user: ${userId}, Transaction ID: ${data.id}`);
 
       // Perform secure backend Firestore update
       await db.collection("users").doc(userId).set(

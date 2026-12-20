@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/actions/auth.action";
 import { db } from "@/firebase/admin";
 import { getAuth } from "firebase-admin/auth";
 import { fetchGroq } from "@/lib/apiKeyManager";
+import { validatePayload, meowSttSchema } from "@/lib/validation/schemas";
 
 export async function POST(request: Request) {
   // 1. Verify Firebase ID token from Authorization header (defense-in-depth)
@@ -31,8 +32,16 @@ export async function POST(request: Request) {
   try {
     const formData = await request.formData();
     const file = formData.get("file") as Blob | null;
-    const model = formData.get("model") as string || "whisper-large-v3-turbo";
-    const language = formData.get("language") as string || "en";
+    const validated = validatePayload(
+      {
+        model: formData.get("model") || undefined,
+        language: formData.get("language") || undefined,
+      },
+      meowSttSchema
+    );
+    if (!validated.success) return validated.response;
+    const model = validated.data.model || "whisper-large-v3-turbo";
+    const language = validated.data.language || "en";
 
     if (!file) {
       return NextResponse.json({ error: "Audio file is required" }, { status: 400 });

@@ -4,6 +4,8 @@ import { db } from "@/firebase/admin";
 import { getAuth } from "firebase-admin/auth";
 import { interviewLanguages } from "@/constants";
 import { fetchGroq } from "@/lib/apiKeyManager";
+import { logger } from "@/lib/logger";
+import { validateRequest, meowTtsSchema } from "@/lib/validation/schemas";
 
 export async function POST(request: Request) {
   // 1. Verify Firebase ID token from Authorization header (defense-in-depth)
@@ -30,10 +32,11 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = await request.json();
-    const { text, voice, language } = body;
+    const validated = await validateRequest(request, meowTtsSchema);
+    if (!validated.success) return validated.response;
+    const { text, voice, language } = validated.data;
 
-    if (!text || !/[\p{L}\p{N}]/u.test(text)) {
+    if (!/[\p{L}\p{N}]/u.test(text)) {
       return NextResponse.json({ error: "Text input with speakable words is required" }, { status: 400 });
     }
 
@@ -80,7 +83,7 @@ export async function POST(request: Request) {
       ? "canopylabs/orpheus-arabic-saudi"
       : "canopylabs/orpheus-v1-english";
 
-    console.log(`[TTS Route] Parameters - Voice: ${voiceName}, Model: ${model}, Language: ${language}`);
+    logger.info(`[TTS Route] Parameters - Voice: ${voiceName}, Model: ${model}, Language: ${language}`);
 
     const response = await fetchGroq("/audio/speech", {
       method: "POST",
@@ -97,7 +100,7 @@ export async function POST(request: Request) {
 
     if (!response.ok) {
       const errText = await response.text();
-      console.error(`[TTS Route] Groq TTS API error (Status: ${response.status}):`, errText);
+      logger.error(`[TTS Route] Groq TTS API error (Status: ${response.status}):`, errText);
       return new Response(JSON.stringify({ error: errText, status: response.status }), {
         status: response.status,
         headers: { "Content-Type": "application/json" },

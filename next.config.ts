@@ -21,7 +21,7 @@ if (process.env.npm_lifecycle_event === "build") {
 }
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["pdf-parse", "msedge-tts", "firebase-admin"],
+  serverExternalPackages: ["pdf-parse", "msedge-tts", "firebase-admin", "puppeteer"],
   experimental: {
     optimizePackageImports: ["lucide-react", "framer-motion", "date-fns", "dayjs"],
   },
